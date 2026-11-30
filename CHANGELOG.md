@@ -1,5 +1,9 @@
 # VoidMap Changelog
 
+## 0.3.7 — 2026-11-30
+
+- **Fixed: the title bar buttons did nothing with some other addons.** With an addon that lets you drag windows by their title (OneForAll's "move windows"), Dungeons, Explore, Big, Settings and Quests showed their tooltip but a click did nothing: the invisible title strip of Blizzard's map took it. VoidMap's title bar now lies on top. (Thanks to the GitHub report.)
+
 ## 0.3.6 — 2026-11-29
 
 - **VoidHub window, Start page:** the weather where you are, next to your zone, with an animated sky behind your name: rain, snow, a sandstorm, the sun by day, or the moon and stars on a clear night.

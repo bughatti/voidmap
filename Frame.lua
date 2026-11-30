@@ -406,6 +406,28 @@ local function styleClose()
     b:HookScript("OnLeave", function() x:SetText("|cffff5555×|r") end)
 end
 
+-- Blizzard's border (made invisible in takeOverBlizzardChrome) is on HIGH strata, its title strip at level 510,
+-- right over our title bar. An addon that turns the mouse on for that strip (OneForAll's "move windows", which
+-- also passes the hover through it) took every click on our title buttons while their tooltips still showed
+-- (GitHub voidmap#1, 2026-11-23: Dungeons, Explore, Big, Settings did nothing). Our title bar goes above the whole
+-- border, the close button (Blizzard's, anchored on our bar) above it. Only the title bar: the toolbar holds
+-- Blizzard's filter and pin buttons, which stay on the map's own strata.
+local function liftTitle(title)
+    local B = W.BorderFrame
+    if not (B and B.GetFrameStrata) then return end
+    local top = B:GetFrameLevel()
+    for _, k in ipairs({ "TitleContainer", "NineSlice", "FrameGlow" }) do
+        local f = B[k]
+        if type(f) == "table" and f.GetFrameLevel then top = math.max(top, f:GetFrameLevel()) end
+    end
+    title:SetFrameStrata(B:GetFrameStrata())
+    title:SetFrameLevel(top + 10)
+    local close = B.CloseButton
+    if close and close.SetFrameLevel and not (close.IsProtected and close:IsProtected()) then
+        close:SetFrameLevel(top + 20)
+    end
+end
+
 ----------------------------------------------------------------------
 -- Build our chrome
 ----------------------------------------------------------------------
@@ -565,6 +587,7 @@ local function build()
     ui.sideTab = tab
     W:HookScript("OnSizeChanged", function() if sizing then F:FitCanvas() end end)
 
+    liftTitle(title)
     styleClose()
 end
 
