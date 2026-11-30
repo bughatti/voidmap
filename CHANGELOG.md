@@ -1,5 +1,9 @@
 # VoidMap Changelog
 
+## 0.3.8 — 2026-11-30
+
+- **VoidHub window (WoW Forever): no more redrawing over and over.** Its pages redraw only when something they're waiting for arrives. The Quest Book page used to redraw whenever any item loaded anywhere in the game (tooltips, the Auction House), and the gear upgrade pages could redraw every second with a short pause.
+
 ## 0.3.7 — 2026-11-30
 
 - **Fixed: the title bar buttons did nothing with some other addons.** With an addon that lets you drag windows by their title (OneForAll's "move windows"), Dungeons, Explore, Big, Settings and Quests showed their tooltip but a click did nothing: the invisible title strip of Blizzard's map took it. VoidMap's title bar now lies on top. (Thanks to the GitHub report.)
