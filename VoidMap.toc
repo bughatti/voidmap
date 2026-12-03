@@ -1,10 +1,11 @@
 ## Interface: 120105, 16001
 ## Title: |cff00c7ffVoidMap|r
-## Notes: The world map in a Void window: same navigation, filters and pins, our own look, a quest list beside it
+## Notes: The world map in a Void window: same navigation, filters and pins, our own look, a quest list beside it. And a dungeon guide: on retail bosses with tips for your role, loot for your spec and your Mythic+ runs; on WoW Forever dungeon maps, quests, boss loot, the path and boss tips
 ## Author: Vede
-## Version: 0.3.8
-## SavedVariables: VoidMapDB
-## SavedVariablesPerCharacter: VoidHubCharDB
+## Version: 0.4.0
+## OptionalDeps: VoidCheatSheet
+## SavedVariables: VoidMapDB, VoidMapDungeonDB, VoidMapMarkDB
+## SavedVariablesPerCharacter: VoidHubCharDB, VoidMapDungeonCharDB
 ## IconTexture: Interface\Icons\INV_Misc_Map_01
 
 VoidMove.lua
@@ -22,3 +23,43 @@ ExploreView.lua
 Settings.lua
 VoidHubBundle.lua
 Libs\VoidHub\VoidHub.xml
+
+# the dungeon guide (WoW Forever only; was the VoidDungeon addon). Dungeon\Gate.lua turns all of it off on
+# retail, and while an old VoidDungeon (before 1.0) still runs it
+Dungeon\Gate.lua
+WhisperNet.lua
+VoidNet.lua
+Layer.lua
+VoidLayerCore.lua
+LayerHelp.lua
+VoidSwarm.lua
+VoidSwarmLink.lua
+Dungeon\Data\Atlas.lua
+Dungeon\Data\Loot.lua
+Dungeon\Data\LootInfo.lua
+Dungeon\Data\Quests.lua
+Dungeon\Data\Entrances.lua
+Dungeon\Data\Sheets.lua
+Dungeon\Data\MarkSpells.lua
+Dungeon\Data\MarkSeed.lua
+Dungeon\Data\MarkProven.lua
+Dungeon\Data\PackBook.lua
+Dungeon\Data\Routes.lua
+Dungeon\Data\GameMaps.lua
+Dungeon\Data\QuestSpots.lua
+Dungeon\Core.lua
+Dungeon\Blueprints.lua
+Dungeon\Canvas.lua
+Dungeon\DungeonRoute.lua
+Dungeon\Chain.lua
+Dungeon\Side.lua
+Dungeon\Sheets.lua
+Dungeon\Entrances.lua
+Dungeon\Reserve.lua
+Dungeon\Handout.lua
+Dungeon\Mark.lua
+Dungeon\PackTrack.lua
+
+# the dungeon guide on retail (the game's own Adventure Guide data); Dungeon\Gate.lua turns it off on WoW Forever
+Retail\Journal.lua
+Retail\Guide.lua

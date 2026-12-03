@@ -262,7 +262,8 @@ function F:RefreshNav()
     local mapID = W:GetMapID()
     local chain = {}
     local info = mapID and C_Map.GetMapInfo(mapID)
-    while info and info.parentMapID and info.parentMapID > 0 do
+    -- at most 10 steps, never a map that is its own parent: an endless climb froze the retail client (2026-12-02)
+    while info and info.parentMapID and info.parentMapID > 0 and info.parentMapID ~= info.mapID and #chain < 10 do
         table.insert(chain, 1, info)
         info = C_Map.GetMapInfo(info.parentMapID)
     end

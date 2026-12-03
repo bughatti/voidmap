@@ -64,6 +64,7 @@ f:SetScript("OnEvent", function(_, event, name)
     if event == "ADDON_LOADED" and name == ADDON then
         VoidMapDB = VoidMapDB or {}
         VoidMapDB.showTrace = nil   -- the 2026-11-07 right-click trace's data
+        VoidMapDB.dgProbe = nil     -- the 2026-12-03 retail dungeon-map probe's data (test client only)
         VoidMapDB.config = VoidMapDB.config or {}
         local c = VoidMapDB.config
         for k, v in pairs(M.DEFAULTS) do

@@ -13,6 +13,8 @@ VoidDB is built by the Void addons' own tools from:
                                        Copyright (c) 2017-2021 Eric Mauser (Shagu)
     DungeonJournal by Exehn            used with the author's permission, on condition of this credit
   CMaNGOS classic-db                   GPL-3.0           https://github.com/cmangos/classic-db
+  Atlas Kalimdor & Eastern Kingdoms, by the Atlas Team (dungeon maps)
+                                     GPL-2.0-or-later  https://github.com/arithmandar/Atlas-Kalimdor-and-Eastern-Kingdoms
 
 Because of these, this addon is free software under the GNU General Public License v3.0 (see LICENSE).
 Thank you to all of them.

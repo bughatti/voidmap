@@ -1,5 +1,14 @@
 # VoidMap Changelog
 
+## 0.4.0 — 2026-12-02
+
+- **VoidDungeon is part of VoidMap now (WoW Forever).** The dungeon guide (dungeon maps with every boss numbered, your quests and the quests before them, boss loot with drop chances, the path and best routes, boss tips and the boss card, soft reserve, the BoE list and the marking board) comes with VoidMap. It works and looks the same: open your map inside a dungeon, or the **Dungeons** button in the title bar. One addon to install instead of two: VoidDungeon on its own never loaded without VoidMap, and nothing said so.
+- **Your VoidDungeon data moves over by itself:** pins, runs, marks, learned mobs, settings and your BoE list (per character: log in once on each character that used it). It needs VoidDungeon 1.0, a small last version that only keeps that data readable; then you can remove VoidDungeon. While an older VoidDungeon is still installed, it keeps running the guide as before and VoidMap waits, so nothing runs twice.
+- **Retail:** none of the WoW Forever part loads there (no dungeon data, no Void network).
+- **New on retail: the dungeon guide.** The **Dungeons** button in the title bar opens any dungeon or raid beside the game's own map of it (with its boss pins), and the bar above the map becomes the dungeon's own ("< World map", the dungeon picker, its floors); inside a dungeon or raid it opens on that one by itself. **Bosses**: every boss, the killed ones marked, and the Adventure Guide's tips for your role first (click a boss and the map turns to its floor). **Quests**: your quests for it from your quest log, and any the game offers you on its map. **Loot**: what drops for your spec, boss by boss, at the difficulty you pick, or for every class. **Keys** (this season's Mythic+ dungeons): the time limit, your best run, your rating there and this week's affixes. **Entrance**: a pin on the door, and a VoidGPS route when you have it. All from the game's own Adventure Guide and Mythic+ data; none of it loads on WoW Forever.
+- WoW Forever, the dungeon guide's Quests tab: when you've done every quest of a dungeon it now says so, instead of only "In your log: none".
+- Fixed: the map could hang the game on a map that is its own parent (a guard on the climb to the continent; seen on retail).
+
 ## 0.3.8 — 2026-11-30
 
 - **VoidHub window (WoW Forever): no more redrawing over and over.** Its pages redraw only when something they're waiting for arrives. The Quest Book page used to redraw whenever any item loaded anywhere in the game (tooltips, the Auction House), and the gear upgrade pages could redraw every second with a short pause.
