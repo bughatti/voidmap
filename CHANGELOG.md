@@ -1,5 +1,9 @@
 # VoidMap Changelog
 
+## 0.4.1 — 2026-12-05
+
+- **VoidHub window, calendar pages (with VoidCalendar):** with "My time" on, events sit on their date in your time (a 12 AM raid showed a day late). The month view's "+N more" no longer hides under the third event. The Start page's next event shows its time, skips events that already started, and says "Running now" for holidays under way.
+
 ## 0.4.0 — 2026-12-02
 
 - **VoidDungeon is part of VoidMap now (WoW Forever).** The dungeon guide (dungeon maps with every boss numbered, your quests and the quests before them, boss loot with drop chances, the path and best routes, boss tips and the boss card, soft reserve, the BoE list and the marking board) comes with VoidMap. It works and looks the same: open your map inside a dungeon, or the **Dungeons** button in the title bar. One addon to install instead of two: VoidDungeon on its own never loaded without VoidMap, and nothing said so.
