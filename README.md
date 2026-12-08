@@ -2,6 +2,8 @@
 
 **Works on:** WoW Midnight · WoW Forever
 
+> **Please update (December 7, 2026):** on WoW Forever, a bug could get your Void sharing stuck on "blocked" (the Players online box) for up to an hour, so your addons stopped finding other Void players. This version fixes it, and keeps out people who try to take over the sharing channel, without ever marking innocent players. Update in the CurseForge app.
+
 **The world map in a window of its own: everything Blizzard's map does, in the Void look, with your quests beside it. And a dungeon guide: on retail every dungeon and raid with the bosses' tips for your role, the loot for your spec and your Mythic+ runs; on WoW Forever the guide the game doesn't have: dungeon maps, your quests, boss loot and the way through.**
 
 VoidMap gives the world map its own window. You keep the full navigation, the filters, the zoom, and every pin from Blizzard and from your other addons. The window, the buttons and the quest list are VoidMap's own.

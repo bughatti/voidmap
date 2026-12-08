@@ -2,7 +2,7 @@
 ## Title: |cff00c7ffVoidMap|r
 ## Notes: The world map in a Void window: same navigation, filters and pins, our own look, a quest list beside it. And a dungeon guide: on retail bosses with tips for your role, loot for your spec and your Mythic+ runs; on WoW Forever dungeon maps, quests, boss loot, the path and boss tips
 ## Author: Vede
-## Version: 0.4.1
+## Version: 0.4.2
 ## OptionalDeps: VoidCheatSheet
 ## SavedVariables: VoidMapDB, VoidMapDungeonDB, VoidMapMarkDB
 ## SavedVariablesPerCharacter: VoidHubCharDB, VoidMapDungeonCharDB
