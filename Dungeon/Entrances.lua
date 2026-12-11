@@ -326,12 +326,17 @@ local function db()
     return VoidMapDungeonDB.entranceSpots
 end
 
+-- the game's instance name where it differs from the generated list's name (Forever game tables, build 71346:
+-- Map 2981 "Hyjal Summit", 3052 "The Barrow Deeps"; the list says "Mount Hyjal" / "Barrow Deeps")
+local INSTANCE_ALIAS = { hyjalsummit = "Mount Hyjal" }
+
 -- the unknown entrance a GetInstanceInfo name means, or nil
 local function unknownOf(name)
     if type(name) ~= "string" or secret(name) then return nil end
     local n = norm(name)
+    local alias = INSTANCE_ALIAS[n]
     for _, u in ipairs(ns.EntrancesUnknown or {}) do
-        if norm(u.name) == n or (u.dungeon and norm(u.dungeon) == n) then return u end
+        if norm(u.name) == n or (u.dungeon and norm(u.dungeon) == n) or u.name == alias then return u end
     end
 end
 local function unknownByName(name)
