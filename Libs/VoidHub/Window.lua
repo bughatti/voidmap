@@ -89,7 +89,7 @@ local ADDONS = {
     { name = "VoidGPS",        label = "GPS",           group = 1, games = "fr", cf = 1789975, addon = "VoidMap", hostFrom = 2, icon = "Interface\\Icons\\INV_Misc_Map_01",
       desc = "Type a place, an NPC or a service: a route along roads, flight paths, boats and zeppelins. Part of VoidMap." },
     { name = "VoidMap",        label = "World map",     group = 1, games = "fr", cf = 1789971, icon = "Interface\\Icons\\INV_Misc_Map02",
-      desc = "The world map in a Void window, your quests beside it." },
+      desc = "The world map, the quest guide, the GPS and the dungeon guide in one addon (VoidMap 0.5). Each is a tab of its window; turn parts on or off on its Home tab." },
     { name = "VoidLayer",      label = "Layers",        group = 1, games = "f",  cf = 1794524, icon = "Interface\\Icons\\Spell_Arcane_PortalDalaran",
       desc = "See your layer, hop to another with one click, rares up on other layers." },
     { name = "VoidSweep",      label = "Map radar",     group = 1, games = "fr", cf = 1731000, icon = "Interface\\Icons\\INV_Misc_Spyglass_03",

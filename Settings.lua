@@ -76,6 +76,22 @@ end
 VoidHubLaunchers = VoidHubLaunchers or {}
 VoidHubLaunchers.VoidMap = {
     icon = "Interface\\Icons\\INV_Misc_Map_01",
+    -- the Void panel lists the parts that run as lines under VoidMap, each opening its tab of the VoidMap window, and
+    -- hides the old Quests / GPS entries they replace (the user, 12-26: tidy it like VoidBars). The dungeon guide keeps
+    -- its own Dungeons entry: its switches (marking board, fight results, boss card) live there.
+    parts = function()
+        local run, out = M.partRunning or {}, {}
+        local function add(key, label, addon)
+            if key == "map" or run[key] then
+                out[#out + 1] = { label = label, addon = addon,
+                    onClick = function() if M.OpenWindow then M:OpenWindow(key) end end }
+            end
+        end
+        add("map", "World map")
+        add("quest", "Quest guide", "VoidQuest")
+        add("gps", "GPS", "VoidGPS")
+        return out
+    end,
     onClick = function() if M.ToggleWindow then M:ToggleWindow() end end,
 }
 

@@ -1,5 +1,9 @@
 # VoidMap Changelog
 
+## 0.5.2 — 2026-12-26
+- **The Void addons panel (minimap button) is tidier:** VoidMap is one entry, Map & quests, with World map, Quest guide and GPS listed under it; the old separate Quests and GPS entries are gone. Each line opens that tab of the VoidMap window.
+- The Void hub window says what's in VoidMap now: the world map, the quest guide, the GPS and the dungeon guide.
+
 ## 0.5.1 — 2026-12-26
 - **WoW Forever: the Void network now keeps its trusted keepers up to date by itself.** Players who have shared confirmed data for a month become keepers, and keepers who stop playing drop out, so finding a helper on another layer keeps working as the network grows. Contributions are only recorded on each player's own PC.
 - **WoW Forever: zone keepers now work for the Alliance too.**
