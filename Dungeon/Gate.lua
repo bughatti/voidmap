@@ -38,10 +38,15 @@ local function oldDungeonOn()
 end
 
 ns.oldDungeon = not RETAIL and oldDungeonOn() or false
-ns.dungeonOff = RETAIL or ns.oldDungeon
+-- ns.dungeonPartOff (Parts.lua): the player unchecked "Dungeon guide" in VoidMap's parts
+ns.dungeonOff = RETAIL or ns.oldDungeon or ns.dungeonPartOff or false
 -- and the other way round (the user, 2026-12-02: "when someone is on forever it doesnt load retail"): the retail
 -- dungeon guide (Retail\*.lua, the game's own Adventure Guide data) returns at its first line on WoW Forever
-ns.retailOff = not RETAIL
+ns.retailOff = not RETAIL or ns.dungeonPartOff or false
+-- the shared network files at VoidMap's root (WhisperNet, VoidNet, Layer, VoidLayerCore, LayerHelp, VoidSwarm,
+-- VoidSwarmLink) return at their first line while ns.netOff is set. They run for the quest guide (both games: it ran
+-- them as VoidQuest too) and for the WoW Forever dungeon guide. Every other addon carrying them never sets it.
+ns.netOff = ns.dungeonOff and (ns.questOff ~= false) or false
 
 -- the marking keys are in VoidMap's Bindings.xml (a binding file can't be per game): name them on retail too
 if RETAIL then

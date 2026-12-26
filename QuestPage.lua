@@ -312,7 +312,8 @@ M:OnReady(function()
 
     local ev = CreateFrame("Frame")
     for _, e in ipairs({ "QUEST_LOG_UPDATE", "SUPER_TRACKING_CHANGED", "GROUP_ROSTER_UPDATE" }) do pcall(ev.RegisterEvent, ev, e) end
-    ev:SetScript("OnEvent", function()
+    ev:SetScript("OnEvent", function(_, e)
+        if e == "SUPER_TRACKING_CHANGED" and _G.VoidLocateBusy then return end   -- our own marker (DungeonRoute.lua, Locate)
         if not page:IsShown() then return end
         -- the quest left the log (abandoned, turned in): back to the list, like Blizzard's own
         -- details panel (QuestMapFrame_ReturnFromQuestDetails)

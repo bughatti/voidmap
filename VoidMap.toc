@@ -1,15 +1,18 @@
 ## Interface: 120105, 16001
 ## Title: |cff00c7ffVoidMap|r
-## Notes: The world map in a Void window: same navigation, filters and pins, our own look, a quest list beside it. And a dungeon guide: on retail bosses with tips for your role, loot for your spec and your Mythic+ runs; on WoW Forever dungeon maps, quests, boss loot, the path and boss tips
+## Notes: The world map in a Void window: same navigation, filters and pins, our own look, a quest list beside it. A quest guide: your next step, where quests start and what they are worth. A GPS: type a place, an NPC or a service and get a route there, through zones. And a dungeon guide: on retail bosses with tips for your role, loot for your spec and your Mythic+ runs; on WoW Forever dungeon maps, quests, boss loot, the path and boss tips
 ## Author: Vede
-## Version: 0.4.7
-## OptionalDeps: VoidCheatSheet
-## SavedVariables: VoidMapDB, VoidMapDungeonDB, VoidMapMarkDB
-## SavedVariablesPerCharacter: VoidHubCharDB, VoidMapDungeonCharDB
+## Version: 0.5.0
+## OptionalDeps: VoidCheatSheet, VoidGPS, VoidQuest
+## SavedVariables: VoidMapDB, VoidMapDungeonDB, VoidMapMarkDB, VoidMapGPSDB, VoidMapQuestDB, VoidPresenceDB, VoidNet12DB
+## SavedVariablesPerCharacter: VoidHubCharDB, VoidMapDungeonCharDB, VoidMapCharDB, VoidMapQuestCharDB
+## LoadSavedVariablesFirst: 1
 ## IconTexture: Interface\Icons\INV_Misc_Map_01
 
 VoidMove.lua
 CharSettings.lua
+# which parts run (World map, Dungeon guide, Quest guide, GPS): decided here at file load, read by every part's first line
+Parts.lua
 Core.lua
 UI.lua
 Frame.lua
@@ -29,6 +32,8 @@ Libs\VoidHub\VoidHub.xml
 Dungeon\Gate.lua
 WhisperNet.lua
 VoidNet.lua
+VoidSig.lua
+VoidNet12.lua
 Layer.lua
 VoidLayerCore.lua
 LayerHelp.lua
@@ -59,7 +64,93 @@ Dungeon\Reserve.lua
 Dungeon\Handout.lua
 Dungeon\Mark.lua
 Dungeon\PackTrack.lua
+Dungeon\ResetCheck.lua
 
 # the dungeon guide on retail (the game's own Adventure Guide data); Dungeon\Gate.lua turns it off on WoW Forever
 Retail\Journal.lua
 Retail\Guide.lua
+# the quest guide (was the VoidQuest addon until VoidMap 0.5.0); every Quest\*.lua stands down while the part is off
+# (Parts.lua: ns.questOff). PresenceBox, Route and MinimapHover are shared files at VoidMap's root.
+Quest\Core.lua
+Quest\Settings.lua
+Quest\QuestSeed.lua [ExcludeLoadGameType camelot]
+Quest\ForeverQuests.lua
+Quest\ForeverRaidQuests.lua
+Quest\ForeverGearSets.lua
+Quest\ForeverBags.lua
+Quest\ForeverRewardInfo.lua
+Quest\ForeverFaction.lua
+Quest\ForeverRules.lua
+Quest\ForeverItemQuests.lua
+Quest\ForeverSeed.lua
+Quest\ForeverRep.lua
+Quest\ForeverMobs.lua
+Quest\ForeverSteps.lua
+Quest\ForeverHow.lua
+PresenceBox.lua
+Quest\ForeverShare.lua
+Quest\QuestStarts.lua
+Quest\Minimap.lua
+Quest\AchievementTracker.lua
+Quest\WeeklyTracker.lua
+Route.lua
+Quest\CampaignGuide.lua
+Quest\ZoneGuide.lua
+Quest\LevelCoach.lua
+Quest\QuestItem.lua
+Quest\Leftovers.lua
+Quest\Chains.lua
+Quest\RewardAdvice.lua
+Quest\QuestWorth.lua
+Quest\ObjectiveRing.lua
+Quest\ObjectiveRing.xml
+Quest\GiverPins.lua
+Quest\GiverPins.xml
+Quest\Drops.lua
+Quest\Drops.xml
+MinimapHover.lua
+Quest\QuestMobs.lua
+Quest\RetailQuestMarks.lua
+Quest\MobAtlas.lua
+Quest\GroupQuestTip.lua
+Quest\ForeverZone.lua
+Quest\Companions.lua
+Quest\ForeverZone.xml
+Quest\EscortWatch.lua
+Quest\GroupUp.lua
+Quest\QuestLFG.lua
+Quest\QuestTime.lua
+Quest\RoutePlan.lua
+Quest\FastLevelData.lua
+Quest\ForeverTrainer.lua
+Quest\FastLevel.lua
+Quest\LegacyData.lua
+Quest\Legacy.lua
+Quest\QuestBook.lua
+Quest\MobLoot.lua
+# the GPS (was the VoidGPS addon until VoidMap 0.5.0); its files stand down while the part is off (Parts.lua)
+ItemFind.lua
+GPS\Core.lua
+GPS\Geo.lua
+GPS\Places.lua
+GPS\Areas.lua
+GPS\Skin.lua
+GPS\Drops.lua
+GPS\Rewards.lua
+GPS\Costs.lua
+GPS\Nodes.lua
+GPS\Recipes.lua
+GPS\Router.lua
+GPS\Guide.lua
+GPS\Errands.lua
+GPS\Hunt.lua
+GPS\RareAlert.lua
+GPS\Draw.lua
+GPS\FlightMap.lua
+GPS\Search.lua
+# the VoidMap window: one window with a tab per part (Home, World map, Quests, GPS, Dungeons); VoidKit = the shared Void look
+VoidKit.lua
+Window\Main.lua
+Window\Home.lua
+Window\MapTab.lua
+Window\PartTabs.lua

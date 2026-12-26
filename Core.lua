@@ -81,5 +81,5 @@ end)
 
 SLASH_VOIDMAP1 = "/vmap"
 SlashCmdList.VOIDMAP = function()
-    if ns.Settings then ns.Settings:Toggle() end
+    if M.ToggleWindow then M:ToggleWindow() elseif ns.Settings then ns.Settings:Toggle() end   -- the VoidMap window (Window\Main.lua)
 end

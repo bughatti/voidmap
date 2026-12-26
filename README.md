@@ -104,6 +104,17 @@ Open your map inside a dungeon and VoidMap shows that dungeon instead of the wor
 - **Master loot:** if your group uses it, the master looter rolls an item among its reservers, main spec first, and hands it to the winner in one click
 - Reserves only, never gold: WoW Forever doesn't allow gold-bid raids
 
+#### Loot rolls (raids and dungeons)
+- **One click calls a roll.** The leader, an assistant or the master looter gets a window with what dropped. Click **Roll**: everyone sees a raid warning, and everyone with VoidMap gets a box with **Main spec**, **Off spec** and **Pass**
+- **Your rules:** main spec over off spec, +1 or +2 (who already won goes last), and the time to roll. Soft reserves count, an item can be hard reserved, and a tie rolls again
+- **The winner is worked out for you,** and the master looter hands the item over with one more click. Not on master loot? Drop an item from your bags in the window to roll it out
+- **Roll all:** one click rolls out everything on the list, one item after another
+- **Won items go into the trade by themselves** when the winner opens a trade with you; you both just press Trade. The window shows how long each item can still be traded and warns you before time runs out
+- **The box works whoever leads:** "Roll for [item]" in a raid warning or group chat opens it too, with any loot addon or none
+- **Is it better?** The box compares the item with what you wear, by VoidGear's score (item level without VoidGear)
+- **Nobody needs VoidMap to take part:** /roll counts, and /roll 99 means off spec
+- It never rolls, passes or gives anything by itself
+
 #### BoE from your runs
 - **Every bind-on-equip item** (green or better) you loot goes on the **BoE** tab's list
 - **Ask your guild** in one click: the items go to guild chat with links. Guildies with VoidMap also get a small box with a **Want** button per item, and a whisper with the item's link counts too

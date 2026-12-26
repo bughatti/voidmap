@@ -24,6 +24,7 @@ local INSET = 210   -- the "You are here" minimap box (below)
 local tiles = {}
 local function hideTiles(from)
     for i = from or 1, #tiles do tiles[i]:Hide() end
+    if not from and C.bigFloor then for _, b in ipairs(C.bigFloor) do b:Hide() end end   -- a floor-only map's bars too
 end
 local function drawGameMap(g, size)
     local l, t, sz = g.crop[1], g.crop[2], g.crop[3]
@@ -51,8 +52,11 @@ local function drawGameMap(g, size)
         end
     end
     hideTiles(n + 1)
-    return n > 0
+    -- a floor-only live map (no pictures): the walked floor is the map
+    local bars = C.DrawFloor(C.bigFloor, canvas, g, function(tx, ty) return (tx - l) * px, -(ty - t) * px end, px, g.crop, mapTex)
+    return n > 0 or bars > 0
 end
+C.bigFloor = {}
 
 -- "You are here", as near as the game allows inside (the user, 2026-11-25: "find a way"). The game hides your
 -- position from addons in dungeons but still names the area you're in (GetSubZoneText; GetMinimapZoneText when
@@ -281,6 +285,47 @@ local function wayBetween(key, c, a, b)
     pathCache[ck] = out
     return out
 end
+-- A live map with no minimap pictures (floor = true: a WMO dungeon such as Sunken Temple, whose minimap is cut per
+-- building piece in the model's own coordinates): the walked floor itself is the picture, as soft bars every 3rd cell
+-- row (~6 yards). at(tx, ty) -> x, y on parent for a spot in tiles; px = pixels per tile; cr = { left, top, size } in
+-- tiles to clip to (nil = all); anchor = what x, y are from (default parent). Bars come from a pool kept by the caller;
+-- nothing for a map with pictures.
+local FLOOR_STEP = 3
+function C.DrawFloor(pool, parent, g, at, px, cr, anchor)
+    local n = 0
+    local w = g.floor and g.walk
+    if w and w.rows then
+        local per = w.per or 256
+        local th = FLOOR_STEP / per * px
+        for r = 1, #w.rows, FLOOR_STEP do
+            local row = w.rows[r]
+            local ty = (w.y + r - 1) / per
+            if not cr or (ty + FLOOR_STEP / per > cr[2] and ty < cr[2] + cr[3]) then
+                for i = 1, #row - 1, 2 do
+                    local tx0, tx1 = (w.x + row[i]) / per, (w.x + row[i] + row[i + 1]) / per
+                    if cr then tx0, tx1 = math.max(tx0, cr[1]), math.min(tx1, cr[1] + cr[3]) end
+                    if tx1 > tx0 then
+                        n = n + 1
+                        local t = pool[n]
+                        if not t then
+                            t = parent:CreateTexture(nil, "BACKGROUND", nil, 1)
+                            t:SetColorTexture(0.20, 0.32, 0.36, 0.85)
+                            pool[n] = t
+                        end
+                        local x, y = at(tx0, ty)
+                        t:ClearAllPoints()
+                        t:SetPoint("TOPLEFT", anchor or parent, "TOPLEFT", x, y)
+                        t:SetSize(math.max(1, (tx1 - tx0) * px), math.max(1, th))
+                        t:Show()
+                    end
+                end
+            end
+        end
+    end
+    for i = n + 1, #pool do pool[i]:Hide() end
+    return n
+end
+
 C._walk = { walkOf = walkOf, way = wayBetween, open = open, clear = clear, crossed = crossed, astar = astar }   -- for tools/cmd/vdungeon-walk-test
 
 -- DungeonRoute's view of a game map: per route step, the stop (from its pin) and the line to it, in the same
@@ -292,7 +337,8 @@ local function viewFor(route, key, g, cr)
     cr = cr or g.crop
     local function to512(p) return (p[1] - cr[1]) / cr[3] * 512, (p[2] - cr[2]) / cr[3] * 512 end
     local own = VoidMapDungeonDB and VoidMapDungeonDB.pins and VoidMapDungeonDB.pins[key]
-    local prev = (own and own.entrance) or (g.pins and g.pins.entrance)
+    local prev = (own and own.entrance) or (route.start and g.starts and g.starts[route.start]) or (g.pins and g.pins.entrance)
+    local me = g.live and J.inside and J.cur == J.inside and ns.Locate and ns.Locate.Here()
     local view = {}
     for i, s in ipairs(route.steps) do
         local r = s.npc and { npc = s.npc, [2] = s.label }
@@ -300,7 +346,8 @@ local function viewFor(route, key, g, cr)
         if p then
             local x, y = to512(p)
             local v = { map = key, x = x, y = y, opt = s.opt, npc = s.npc, label = s.label }
-            local way = prev and c and wayBetween(key, c, prev, p)
+            local from = me and ns.DRoute.State(route, i) == "next" and { me.x, me.y } or prev
+            local way = from and c and wayBetween(key, c, from, p)
             if way then
                 local ln = {}
                 for _, q in ipairs(way) do
@@ -361,7 +408,7 @@ local function pinMenu(tx, ty)
         end
     end)
 end
-local pickBtn, mapBtns = nil, {}
+local pickBtn, mapBtns, liveBtn = nil, {}, nil
 
 local function text(parent, size, flags)
     local fs = parent:CreateFontString(nil, "OVERLAY")
@@ -542,6 +589,7 @@ local function marker(i)
             end
         end
         if r.npc then GameTooltip:AddLine("Click: loot and tips", 0.5, 0.8, 1) end
+        if gmNow and gmNow.g.live and r.npc and gmNow.g.pins[r.npc] and J.cur == J.inside then GameTooltip:AddLine("Right-click: lead me there", 0.5, 0.8, 1) end
         GameTooltip:Show()
     end)
     m:SetScript("OnLeave", function(self)
@@ -549,7 +597,20 @@ local function marker(i)
         if ns.Side then ns.Side:Hover(nil) end
         GameTooltip:Hide()
     end)
-    m:SetScript("OnClick", function(self) J:Select(self.row) end)
+    m:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    m:SetScript("OnClick", function(self, b)
+        -- right-click on a live map: the box leads there instead of to the route's next boss; again = back to the route
+        if b == "RightButton" then
+            local r = self.row
+            if gmNow and gmNow.g.live and r and r.npc and gmNow.g.pins[r.npc] and J.cur == J.inside then
+                local g = C.goal
+                C.goal = not (g and g.npc == r.npc) and { npc = r.npc, d = J.cur } or nil
+                J:Print(C.goal and ("The live box leads you to " .. r[2] .. ".") or "The live box leads you along the route again.")
+            end
+            return
+        end
+        J:Select(self.row)
+    end)
     markers[i] = m
     return m
 end
@@ -567,7 +628,7 @@ function C:Refresh()
             local b = mapBtns[i] or button(tool, "", nil)
             mapBtns[i] = b
             local z = ns.Atlas[k].zone
-            local label = k:find("Ent$") and "Entrance" or (z:match("Map([A-C])$") and ("Map " .. z:match("Map([A-C])$"))) or "Inside"
+            local label = ns.Atlas[k].label or k:find("Ent$") and "Entrance" or (z:match("Map([A-C])$") and ("Map " .. z:match("Map([A-C])$"))) or "Inside"
             b:SetLabel(label)
             b:SetScript("OnClick", function() J:ShowMap(k) end)
             b:ClearAllPoints()
@@ -604,7 +665,7 @@ function C:Refresh()
         local here = hereArea(gm)
         drawArea(gm, here, size)
         credit:SetText((here and ("You're in |cffffffff" .. here .. "|r (lit). ") or "")
-            .. "Map: the game's own minimap. Shift-click the map to pin a boss.")
+            .. "Map: the game's own minimap. " .. (gm.live and "Right-click a boss to be led there." or "Shift-click the map to pin a boss."))
     else
         mapTex:Hide()
         hideTiles()
@@ -670,7 +731,36 @@ function C:Refresh()
     end
     for i = qn + 1, #qdots do qdots[i]:Hide() end
     -- the best route (Route.lua): its line under the markers
-    if ns.Route then ns.Route:Draw(canvas, mapTex, size, key) end
+    if ns.DRoute then ns.DRoute:Draw(canvas, mapTex, size, key) end
+    C.BigDot(size)
+    if liveBtn then
+        liveBtn:SetShown(C.LiveKey and C.LiveKey(J.cur) ~= nil)
+        liveBtn:SetSelected(not (VoidMapDungeonDB and VoidMapDungeonDB.liveOff))
+    end
+end
+
+-- you, on the big live map: where you stood when you opened it (the marker the spot comes from rests while the world
+-- map is open)
+local bigDot
+function C.BigDot(size)
+    local h = gmNow and gmNow.g.live and J.cur == J.inside and ns.Locate and ns.Locate.Here()
+    if not h then
+        if bigDot then bigDot:Hide() end
+        return
+    end
+    if not bigDot then
+        bigDot = CreateFrame("Frame", nil, canvas)
+        bigDot:SetSize(30, 30)
+        bigDot:SetFrameLevel(canvas:GetFrameLevel() + 12)
+        bigDot.tex = bigDot:CreateTexture(nil, "OVERLAY")
+        bigDot.tex:SetTexture("Interface\\Minimap\\MinimapArrow")
+        bigDot.tex:SetAllPoints()
+    end
+    local c = gmNow.g.crop
+    bigDot:ClearAllPoints()
+    bigDot:SetPoint("CENTER", mapTex, "TOPLEFT", (h.x - c[1]) / c[3] * size, -(h.y - c[2]) / c[3] * size)
+    bigDot.tex:SetRotation(h.yaw)
+    bigDot:Show()
 end
 
 -- Light up a row's markers (Side.lua's hover), or several: { set = { [row] = true } } (a quest's spots).
@@ -831,6 +921,9 @@ local function build()
     back:SetPoint("LEFT", 6, 0)
     pickBtn = button(tool, "", function(self) pickMenu(self) end, { "Pick a dungeon", "Any dungeon, by level." })
     pickBtn:SetPoint("LEFT", back, "RIGHT", 8, 0)
+    liveBtn = button(tool, "Live box", function() C.LiveToggle() end,
+        { "Live box", "A small map by your minimap that follows you in this dungeon, with the way to the next boss.", "It borrows your waypoint arrow while you're inside and gives it back when you leave." })
+    liveBtn:SetPoint("RIGHT", -8, 0)
     tool:Hide()
 
     J.modeBtn = VM:AddTitleButton("Dungeons", { "Dungeon view", "Maps, quests, loot and tips for every dungeon." },
@@ -859,7 +952,7 @@ local function updateMinimapLabel()
     if not Minimap then return end
     local d = J.inside
     local route = d and ns.Routes and ns.Routes[d.name]
-    local i = route and ns.Route and ns.Route.NextIndex and ns.Route.NextIndex(route)
+    local i = route and ns.DRoute and ns.DRoute.NextIndex and ns.DRoute.NextIndex(route)
     if not i then
         if mmLabel then mmLabel:Hide() end
         return
@@ -951,7 +1044,10 @@ local function boxUpdate()
     local d = J.inside
     local key = d and d.main
     local g = key and ns.GameMaps and ns.GameMaps[key]
-    if not (g and g.pins) then
+    -- one box per dungeon (the user, 2026-12-21: "keep just the live box"): while this dungeon has a live map and the
+    -- live box is on, it shows the route's next step and leads you there, so the route box stays away
+    local liveOn = d and C.LiveKey and C.LiveKey(d) and not (VoidMapDungeonDB and VoidMapDungeonDB.liveOff)
+    if liveOn or not (g and g.pins) then
         if box then
             box:Hide()
             if not d then box.hiddenFor = nil end   -- left the dungeon: the next time in shows it again (Codex 11-25)
@@ -962,11 +1058,11 @@ local function boxUpdate()
     if box.hiddenFor and box.hiddenFor == d then return end
     box.hiddenFor = nil
     -- the route in tile units (a crop of { 0, 0, 512 } makes viewFor's 512 space = tiles)
-    local route = ns.Route and ns.Route.For and ns.Route.For(d)
+    local route = ns.DRoute and ns.DRoute.For and ns.DRoute.For(d)
     local view = route and viewFor(route, key, g, { 0, 0, 512 }) or {}
     local nextI
     for i, s in pairs(view) do
-        if s and ns.Route.State and ns.Route.State(route, i) == "next" then nextI = i end
+        if s and ns.DRoute.State and ns.DRoute.State(route, i) == "next" then nextI = i end
     end
     local whole = VoidMapDungeonDB and VoidMapDungeonDB.routeWhole
     local legCr = (not whole) and nextI and legCrop(view[nextI]) or nil
@@ -998,6 +1094,8 @@ local function boxUpdate()
         end
     end
     for i = n + 1, #box.tiles do box.tiles[i]:Hide() end
+    box.floorBars = box.floorBars or {}
+    C.DrawFloor(box.floorBars, pic, g, at, px, cr)
     -- the area you're in
     local here
     if g.areas then
@@ -1024,7 +1122,7 @@ local function boxUpdate()
         done = { 0.55, 0.55, 0.6, 0.6, 2 } }
     for i, s in pairs(view) do
         if s then
-            local state = ns.Route.State and ns.Route.State(route, i) or "todo"
+            local state = ns.DRoute.State and ns.DRoute.State(route, i) or "todo"
             if state == "next" then nextLabel = s.label end
             local st = STY[(s.opt and state == "todo") and "opt" or state] or STY.todo
             local ln = state ~= "done" and s.line
@@ -1087,6 +1185,328 @@ zev:SetScript("OnEvent", function()
     end)
 end)
 J:OnChange(function(what) if what == "live" or what == "dungeon" then updateMinimapLabel(); boxUpdate() end end)
+
+----------------------------------------------------------------------
+-- The live box (2026-12-19, the user: "yes start on it, do stratholme first"): a small true-to-scale map by the minimap
+-- that follows you through a dungeon, with the way to the next boss from where you stand. Only for dungeons with a live
+-- map (GameMaps[key].live; DungeonRoute.lua's Locate finds you). Drag to move, mouse wheel to zoom, right-click hides it
+-- until the next dungeon. Click a boss on the big live map with the right button to be led there instead.
+----------------------------------------------------------------------
+local live
+local LIVE = 250                          -- the picture's side
+local ZOOMS = { 80, 120, 170, 240, 340, 500 }   -- yards across
+local YARD = 3 / 1600                     -- in tiles
+local SKIP = 10                           -- the route starts a few yards ahead of the arrow
+
+local function liveKey(d) return d and ns.LiveMaps and ns.LiveAllowed and ns.LiveAllowed() and ns.LiveMaps[d.name] or nil end
+C.LiveKey = liveKey
+
+-- where the box leads: the boss you picked, else the route's next one. Returns npc, its name, its spot in tiles
+local function liveGoal(d, key, g)
+    local pick = C.goal
+    if pick and pick.d == d then
+        local row
+        for _, r in ipairs(ns.Atlas[key].rows) do if r.npc == pick.npc then row = r break end end
+        local p = row and pinOf(key, g, row)
+        if p and not J:IsKilled(row) then return pick.npc, row[2], p, true end
+        C.goal = nil
+    end
+    local route = ns.DRoute and ns.DRoute.For and ns.DRoute.For(d)
+    local i = route and ns.DRoute.NextIndex and ns.DRoute.NextIndex(route)
+    -- this side done but the dungeon isn't (12-20, Stratholme: "All bosses done" with the other side's bosses alive):
+    -- the next boss of another way through it (not a goal run like "Willey run": that one is only when picked)
+    if route and i and i > #route.steps then
+        local base = ns.Routes and ns.Routes[d.name]
+        local all = base and { base } or {}
+        for _, o in ipairs(base and base.others or {}) do all[#all + 1] = o end
+        for _, o in ipairs(all) do
+            if o ~= route and not o.goal then
+                local j = ns.DRoute.NextIndex(o)
+                if j and j <= #o.steps then route, i = o, j break end
+            end
+        end
+    end
+    local s = i and route.steps[i]
+    local p = s and s.npc and pinOf(key, g, { npc = s.npc })
+    if p then return s.npc, s.label, p end
+end
+
+local function liveBuild()
+    live = CreateFrame("Frame", "VoidMapLiveBox", UIParent, "BackdropTemplate")
+    local b = live
+    b:SetSize(LIVE + 8, LIVE + 42)
+    b:SetPoint("TOPRIGHT", Minimap, "BOTTOMRIGHT", 0, -40)
+    b:SetFrameStrata("MEDIUM")
+    b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+    b:SetBackdropColor(0.03, 0.03, 0.05, 0.92)
+    b:SetBackdropBorderColor(A[1], A[2], A[3], 0.8)
+    b:EnableMouse(true)
+    if ns.Move then ns.Move(b, { db = function() return VoidMapDungeonDB end, key = "liveBox" }) end
+    b:SetScript("OnMouseUp", function(self, button)
+        if button == "RightButton" then self.hiddenFor = J.inside; self:Hide() end
+    end)
+    b:EnableMouseWheel(true)
+    b:SetScript("OnMouseWheel", function(_, up)
+        VoidMapDungeonDB.liveZoom = math.max(1, math.min(#ZOOMS, (VoidMapDungeonDB.liveZoom or 3) - up))
+        b.fit = nil
+    end)
+    b.title = b:CreateFontString(nil, "OVERLAY")
+    b.title:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
+    b.title:SetPoint("TOPLEFT", 6, -5)
+    b.title:SetPoint("RIGHT", -6, 0)
+    b.title:SetJustifyH("LEFT")
+    b.title:SetWordWrap(false)
+    b.foot = b:CreateFontString(nil, "OVERLAY")
+    b.foot:SetFont(STANDARD_TEXT_FONT, 10, "OUTLINE")
+    b.foot:SetPoint("BOTTOMLEFT", 6, 5)
+    b.foot:SetPoint("RIGHT", -6, 0)
+    b.foot:SetJustifyH("LEFT")
+    b.foot:SetWordWrap(false)
+    b.foot:SetTextColor(0.65, 0.65, 0.7)
+    b.pic = CreateFrame("Frame", nil, b)
+    b.pic:SetSize(LIVE, LIVE)
+    b.pic:SetPoint("TOP", 0, -20)
+    b.pic:SetClipsChildren(true)
+    b.world = CreateFrame("Frame", nil, b.pic)   -- everything on the map; it slides under the arrow
+    b.world:SetSize(1, 1)
+    b.top = CreateFrame("Frame", nil, b.pic)
+    b.top:SetAllPoints()
+    b.top:SetFrameLevel(b.pic:GetFrameLevel() + 10)
+    b.arrow = b.top:CreateTexture(nil, "OVERLAY")
+    b.arrow:SetTexture("Interface\\Minimap\\MinimapArrow")
+    b.arrow:SetSize(30, 30)
+    b.arrow:SetPoint("CENTER")
+    b.wait = b.top:CreateFontString(nil, "OVERLAY")
+    b.wait:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
+    b.wait:SetPoint("CENTER")
+    b.wait:SetWidth(LIVE - 30)
+    b.tiles, b.lines, b.dots = {}, {}, {}
+    b:SetScript("OnShow", function() if ns.Locate then ns.Locate.Want("box", true) end end)
+    b:SetScript("OnHide", function() if ns.Locate and not b:IsShown() then ns.Locate.Want("box", false) end end)
+    b:SetScript("OnUpdate", function(_, dt) C.LiveTick(dt) end)
+    b:Hide()
+end
+
+-- the picture and the bosses, once per zoom step or dungeon (they hang on b.world and slide with it)
+local function liveFit(b, key, g)
+    local yards = ZOOMS[VoidMapDungeonDB.liveZoom or 3] or ZOOMS[3]
+    local px = LIVE / (yards * YARD)   -- pixels per tile
+    b.px, b.fit = px, key
+    local n = 0
+    for row = 0, g.rows - 1 do
+        for col = 0, g.cols - 1 do
+            local id = g.ids[row * g.cols + col + 1]
+            local c = g.crop
+            if id and id > 0 and col + 1 > c[1] and col < c[1] + c[3] and row + 1 > c[2] and row < c[2] + c[3] then
+                n = n + 1
+                local t = b.tiles[n] or b.world:CreateTexture(nil, "BACKGROUND")
+                b.tiles[n] = t
+                t:SetTexture(id)
+                t:ClearAllPoints()
+                t:SetPoint("TOPLEFT", b.world, "TOPLEFT", col * px, -row * px)
+                t:SetSize(px, px)
+                t:Show()
+            end
+        end
+    end
+    for i = n + 1, #b.tiles do b.tiles[i]:Hide() end
+    b.floorBars = b.floorBars or {}
+    C.DrawFloor(b.floorBars, b.world, g, function(tx, ty) return tx * px, -ty * px end, px)
+end
+-- the bosses: gold = where you're led, white = alive, grey = dead
+local function liveDots(b, key, g, goal)
+    local n, px = 0, b.px
+    local seen = {}
+    for _, r in ipairs(ns.Atlas[key].rows) do
+        local p = r.npc and r[3] == "b" and pinOf(key, g, r)
+        local at = p and (math.floor(p[1] * 300) .. ":" .. math.floor(p[2] * 300))
+        if p and not seen[at] then
+            seen[at] = true
+            n = n + 1
+            local d = b.dots[n]
+            if not d then
+                d = b.world:CreateTexture(nil, "OVERLAY")
+                d:SetTexture("Interface\\CHARACTERFRAME\\TempPortraitAlphaMask")
+                d.label = b.world:CreateFontString(nil, "OVERLAY")
+                d.label:SetFont(STANDARD_TEXT_FONT, 9, "OUTLINE")
+                d.label:SetPoint("TOP", d, "BOTTOM", 0, -1)
+                b.dots[n] = d
+            end
+            local dead, lead = J:IsKilled(r), r.npc == goal
+            d:SetSize(lead and 11 or 8, lead and 11 or 8)
+            d:ClearAllPoints()
+            d:SetPoint("CENTER", b.world, "TOPLEFT", p[1] * px, -p[2] * px)
+            if lead then d:SetVertexColor(1, 0.82, 0) elseif dead then d:SetVertexColor(0.4, 0.4, 0.4) else d:SetVertexColor(1, 1, 1) end
+            d.label:SetText((r[2]:gsub("%s*%(.*$", "")))
+            if lead then d.label:SetTextColor(1, 0.82, 0) elseif dead then d.label:SetTextColor(0.5, 0.5, 0.5) else d.label:SetTextColor(0.9, 0.9, 0.9) end
+            d:Show(); d.label:Show()
+        end
+    end
+    for i = n + 1, #b.dots do b.dots[i]:Hide(); b.dots[i].label:Hide() end
+end
+local function liveLine(b, pts)
+    local n, px = 0, b.px
+    local skip = SKIP * YARD
+    for i = 2, pts and #pts or 0 do
+        local x1, y1, x2, y2 = pts[i - 1][1], pts[i - 1][2], pts[i][1], pts[i][2]
+        local len = math.sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2)
+        if skip >= len then skip = skip - len
+        else
+            if skip > 0 then x1, y1, skip = x1 + (x2 - x1) * skip / len, y1 + (y2 - y1) * skip / len, 0 end
+            n = n + 1
+            local l = b.lines[n] or b.world:CreateLine(nil, "ARTWORK")
+            b.lines[n] = l
+            l:SetThickness(3)
+            l:SetColorTexture(1, 0.82, 0, 0.9)
+            l:SetStartPoint("TOPLEFT", b.world, x1 * px, -y1 * px)
+            l:SetEndPoint("TOPLEFT", b.world, x2 * px, -y2 * px)
+            l:Show()
+        end
+    end
+    for i = n + 1, #b.lines do b.lines[i]:Hide() end
+end
+
+-- a locked door coming up on the way (within 60 yards): what opens it
+local function liveDoor(g, pts)
+    local left = 60 * YARD
+    for i = 2, pts and g.doors and #pts or 0 do
+        local x1, y1, x2, y2 = pts[i - 1][1], pts[i - 1][2], pts[i][1], pts[i][2]
+        local dx, dy = x2 - x1, y2 - y1
+        local len = math.sqrt(dx * dx + dy * dy)
+        local far = len > 0 and math.min(1, left / len) or 0
+        for _, o in ipairs(g.doors) do
+            local t = len > 0 and math.max(0, math.min(far, ((o[1] - x1) * dx + (o[2] - y1) * dy) / (len * len))) or 0
+            local ox, oy = o[1] - x1 - t * dx, o[2] - y1 - t * dy
+            if ox * ox + oy * oy < (8 * YARD) ^ 2 then
+                local _, class = UnitClass("player")
+                if class == "ROGUE" then
+                    return "|cffffd100Locked: " .. o[3] .. "|r  pick it" .. (o[5] > 0 and " (" .. o[5] .. ")" or "") .. " or " .. o[4]
+                end
+                return "|cffffd100Locked: " .. o[3] .. "|r  " .. o[4] .. " or a rogue"
+            end
+        end
+        left = left - len
+        if left <= 0 then return nil end
+    end
+end
+
+-- The arrow, steadied (the user, 12-20, first run in Stratholme: "can we steady the arrow from jitter"). Each answer from
+-- the solver wobbles a yard or two; drawn raw, every frame, the arrow shook. Shown spot = the answers smoothed over time:
+-- small wobbles (under ~1 yd) mostly held, real walking followed (faster the further it is), a jump over 30 yd (found
+-- again after a lost stretch) taken at once instead of sliding across the map. Facing the same way, around the circle.
+local TILE_YD = 1600 / 3
+local shown = {}
+local function steady(h, dt)
+    if not h then shown.x = nil return nil end
+    dt = math.min(dt or 0, 0.25)
+    if not shown.x then
+        shown.x, shown.y, shown.yaw = h.x, h.y, h.yaw
+    else
+        local dx, dy = h.x - shown.x, h.y - shown.y
+        local yd = math.sqrt(dx * dx + dy * dy) * TILE_YD
+        if yd > 30 then
+            shown.x, shown.y = h.x, h.y
+        else
+            local k = 1 - math.exp(-dt * (yd > 4 and 9 or 4))
+            if yd < 1 then k = k * 0.25 end
+            shown.x, shown.y = shown.x + dx * k, shown.y + dy * k
+        end
+        local turn = (h.yaw - shown.yaw + math.pi) % (2 * math.pi) - math.pi
+        local a = math.abs(turn)
+        if a > 0.03 then
+            local k = 1 - math.exp(-dt * (a > 0.6 and 14 or 7))
+            shown.yaw = shown.yaw + turn * k
+        end
+    end
+    shown.age = h.age
+    return shown
+end
+C.Steady = steady
+
+-- every frame: slide the map; the route, the names and the text a few times a second
+local acc = 0
+function C.LiveTick(dt)
+    local b, d = live, J.inside
+    local key = liveKey(d)
+    local g = key and ns.GameMaps[key]
+    if not g then b:Hide() return end
+    if b.fit ~= key then liveFit(b, key, g); acc = 1 end
+    local L = ns.Locate
+    if L and L.Pump then L.Pump() end
+    local h = steady(L and L.Here(), dt)   -- the arrow without the jitter
+    local x, y = h and h.x or nil, h and h.y or nil
+    if not x then
+        -- not found yet: the gate you came in by is as good a guess as any
+        local s = g.starts and g.starts.main or g.pins.entrance
+        x, y = s[1], s[2]
+    end
+    b.world:ClearAllPoints()
+    b.world:SetPoint("TOPLEFT", b.pic, "CENTER", -x * b.px, y * b.px)
+    b.arrow:SetShown(h ~= nil)
+    if h then
+        b.arrow:SetRotation(h.yaw)
+        b.arrow:SetAlpha(h.age > 4 and 0.45 or 1)
+    end
+    acc = acc + dt
+    if acc < 0.25 then return end
+    acc = 0
+    local npc, name, p, picked = liveGoal(d, key, g)
+    local pts, yards
+    -- the route is worked out again only once you've moved 4+ yards or the goal changed: from a wobbling spot two
+    -- near-equal paths kept swapping, the line flickered between them (12-20, Vede in Stratholme)
+    local moved = h and b.wayFrom and math.sqrt((h.x - b.wayFrom[1]) ^ 2 + (h.y - b.wayFrom[2]) ^ 2) * TILE_YD or math.huge
+    if p and h and L and (moved >= 4 or b.wayGoal ~= npc or not b.wayPts) then
+        pts, yards = L.Way(key, g, h.x, h.y, p[1], p[2])
+        b.wayFrom, b.wayGoal, b.wayPts, b.wayYards = { h.x, h.y }, npc, pts, yards
+        if pts ~= nil then liveLine(b, pts) end
+    elseif p and h and b.wayPts then
+        pts, yards = b.wayPts, b.wayYards   -- same line, same distance
+    else
+        b.wayFrom, b.wayGoal, b.wayPts = nil, nil, nil
+        liveLine(b, nil)
+    end
+    if L and not L.Running() and not WorldMapFrame:IsShown() then L.Want("box", true) end   -- hidden for a moment: try again
+    liveDots(b, key, g, npc)
+    b.title:SetText(name and ("|cffffd100" .. (picked and "To: " or "Next: ") .. "|r" .. name .. (pts and yards and ("  |cffa0a0a8" .. math.floor(yards + 0.5) .. " yd|r") or ""))
+        or (npc == nil and ns.DRoute and ns.DRoute.For(d)) and "|cff33ff33All bosses done|r" or d.name)
+    local area = GetSubZoneText() or ""
+    if area == "" then area = GetMinimapZoneText() or "" end
+    if L and (L.blocked or L.broken) then
+        b.wait:SetText("The game hides your spot here.\nYou're in |cffffffff" .. area .. "|r")
+    elseif h then b.wait:SetText("")
+    elseif WorldMapFrame:IsShown() then b.wait:SetText("")
+    else b.wait:SetText("Finding you...\nTurn the camera a little.") end
+    b.foot:SetText(liveDoor(g, pts) or area .. (h and h.age > 4 and "  ·  catching up" or ""))
+end
+
+local function liveUpdate()
+    local d = J.inside
+    local key = liveKey(d)
+    if not (key and ns.GameMaps[key]) or (VoidMapDungeonDB and VoidMapDungeonDB.liveOff) then
+        if live then
+            live:Hide()
+            if not d then live.hiddenFor = nil end
+        end
+        return
+    end
+    if not live then liveBuild() end
+    if live.hiddenFor and live.hiddenFor == d then return end
+    live.hiddenFor = nil
+    live:Show()
+    if ns.Locate then ns.Locate.Want("box", true) end
+end
+C.LiveBox = liveUpdate
+function C.LiveToggle()
+    local on = live and live:IsShown()
+    VoidMapDungeonDB.liveOff = on or nil
+    if live then live.hiddenFor = nil end
+    liveUpdate()
+    if C.RouteBox then C.RouteBox() end   -- live box turned off: the route box comes back (and goes when it's on)
+    if C.Refresh then C:Refresh() end
+end
+function C.LiveShown() return live and live:IsShown() or false end
+zev:HookScript("OnEvent", function() C_Timer.After(0.7, liveUpdate) end)
+J:OnChange(function(what) if what == "dungeon" or what == "zone" then liveUpdate() end end)
 
 local boot = CreateFrame("Frame")
 boot:RegisterEvent("PLAYER_LOGIN")

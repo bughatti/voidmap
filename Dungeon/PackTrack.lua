@@ -23,6 +23,7 @@
 if (select(2, ...) or {}).dungeonOff then return end   -- VoidMap Dungeon/Gate.lua: retail, or the old VoidDungeon addon is still running
 if (select(4, GetBuildInfo()) or 0) >= 100000 then return end   -- WoW Forever (Classic dungeons) only
 
+local ns = select(2, ...)
 local VM = VoidMark
 local PT = {}
 VM.PackTrack = PT
@@ -65,9 +66,25 @@ end
 PT.Book = book
 
 local function dist(a, b)
-    local dx, dy, dz = a.x - b.x, a.y - b.y, a.z - b.z
+    local dx, dy = a.x - b.x, a.y - b.y
+    local dz = (a.z and b.z) and (a.z - b.z) or 0   -- (the live spot has no height)
     return math.sqrt(dx * dx + dy * dy + dz * dz)
 end
+
+-- 2026-12-22 (the user: "mark the right mob, not a guess"): the live map (DungeonRoute.lua's ns.Locate) knows where you
+-- stand to a few yards. Then the spot to guess from is YOU, not the pack the last fight was, and the first pull of a run
+-- gets a guess too. Same yards as the pack book (north, west). nil = no live answer in the last few seconds.
+PT.LIVE_AGE = 3
+PT.LIVE_K, PT.LIVE_REACH = 3, 60   -- the nearest packs that vote, and how far (yards) from you (replay 12-22: 80 named a bit
+                                   -- more, 60 fewer wrong: a wrong Skull costs more than a missing one)
+local function liveSpot()
+    local L = ns and ns.Locate
+    if not (L and L.Running and L.Running() and L.Here) then return nil end
+    local h = L.Here()
+    if not (h and type(h.north) == "number" and type(h.age) == "number" and h.age < PT.LIVE_AGE) then return nil end
+    return { x = h.north, y = h.west }
+end
+PT.LiveSpot = liveSpot
 
 local function me()
     return (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?")
@@ -180,7 +197,8 @@ function PT.Seen(names, wiped, map, fought)
         s.again, s.againAt, s.againPacks = 0, nil, nil   -- the streak needs fights in a row (Sol)
         return nil
     end
-    local at = s.at and b.packs[s.at]
+    local live = liveSpot()
+    local at = live or (s.at and b.packs[s.at])   -- (live: the pack fought is the one by you)
     local cands = {}
     for _, pk in ipairs(b.packs) do
         for nm in pairs(want) do
@@ -222,7 +240,7 @@ function PT.Seen(names, wiped, map, fought)
     -- wrong neighbours: 80% right on 221 recorded pulls.) Every other uncleared pack that fits the fight about as well
     -- (within PT.AMBIG yards of the best) stays a possible spot; Guess names a plate only when ALL of them agree.
     local alt
-    if best and #best == 1 and at then   -- (the first fight of a run has no spot to measure from: as before)
+    if best and #best == 1 and at and not live then   -- (the first fight of a run has no spot to measure from: as before)
         for _, a in ipairs(cands) do
             if a ~= best[1] and covers(a) and not isCleared(s, a) and cost(a) <= bestCost + PT.AMBIG then
                 alt = alt or {}
@@ -276,8 +294,12 @@ function PT.Guess(looks, map)
     map = map or mapNow()
     local b = map and book(map)
     local s = b and state(map)
-    local at = s and s.at and b.packs[s.at]
+    local live = s and liveSpot()
+    local at = live or (s and s.at and b.packs[s.at])
     if not at or type(looks) ~= "table" or #looks == 0 then return nil end
+    -- from where you stand the pack you'll pull is nearer than from the last fight (tuned on the replay of our own logs,
+    -- tools/cmd/vpacktrack-test -live)
+    local K, REACH = live and PT.LIVE_K or K, live and PT.LIVE_REACH or REACH
     if not PT.Trusted(map) then return nil end   -- this dungeon doesn't match the book (see check above)
     local function remember(names)   -- the next fight checks them, plate look by plate look
         local byLook = {}
@@ -386,8 +408,9 @@ function PT.Guess(looks, map)
     return names, first
     end
     local names, first = from(at)
-    -- the other spots the last fight could have been: a plate keeps its name only when every spot says the same
-    for _, i in ipairs(s.alt or {}) do
+    -- the other spots the last fight could have been: a plate keeps its name only when every spot says the same (not
+    -- with the live spot: that one is where you stand)
+    for _, i in ipairs(not live and s.alt or {}) do
         local spot = b.packs[i]
         if spot and names then
             local other = from(spot)

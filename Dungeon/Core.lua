@@ -74,6 +74,11 @@ local function buildIndex()
         for _, k in ipairs(d.maps) do
             if not k:find("Ent$") and ns.Atlas[k].img then d.main = k; break end
         end
+        -- a live map (GameMaps.lua) shows the same bosses as the drawn one: lists read d.lists, so nobody is there twice
+        d.lists = {}
+        for _, k in ipairs(d.maps) do
+            if ns.Atlas[k].live then d.live = k else d.lists[#d.lists + 1] = k end
+        end
     end
     table.sort(J.dungeons, function(a, b)
         if a.min ~= b.min then return a.min < b.min end
@@ -81,11 +86,39 @@ local function buildIndex()
     end)
 end
 
+-- Lower and Upper Blackrock Spire are ONE instance to the game ("Blackrock Spire"); the area names tell them apart
+-- (the user's own dungeon log, 12-24/12-25 runs: every UBRS boss fight in the upper ones, every LBRS one in the lower;
+-- "Blackrock Spire" itself = the entrance hall, shared). The user, 12-25 in UBRS: the map showed Lower.
+local SPIRE = norm("Blackrock Spire")
+local SPIRE_SIDE = {
+    ["Dragonspire Hall"] = "Upper Blackrock Spire", ["Hall of Binding"] = "Upper Blackrock Spire",
+    ["Hall of Blackhand"] = "Upper Blackrock Spire", ["The Rookery"] = "Upper Blackrock Spire",
+    ["Blackrock Stadium"] = "Upper Blackrock Spire", ["The Furnace"] = "Upper Blackrock Spire",
+    ["Hordemar City"] = "Lower Blackrock Spire", ["Skitterweb Tunnels"] = "Lower Blackrock Spire",
+    ["Mok'Doom"] = "Lower Blackrock Spire", ["Tazz'Alaor"] = "Lower Blackrock Spire",
+    ["Chamber of Battle"] = "Lower Blackrock Spire",
+}
+J.SPIRE_SIDE = SPIRE_SIDE
+local function spireSide()
+    for _, f in ipairs({ GetSubZoneText, GetMinimapZoneText }) do
+        local s = f and f()
+        -- (issecretvalue here: this file's secret() is declared further down)
+        if type(s) == "string" and not (issecretvalue and issecretvalue(s)) and SPIRE_SIDE[s] then return SPIRE_SIDE[s] end
+    end
+end
+
 -- The dungeon you're standing in (by instance name), or nil.
 function J:CurrentDungeon()
     local name, kind = GetInstanceInfo()
     if kind ~= "party" and kind ~= "raid" then return nil end
     local n = norm(name)
+    if n == SPIRE then
+        -- the side by area; in the shared entrance hall: the side you were last on, else Lower
+        local side = spireSide()
+        if side and J.byName[side] then return J.byName[side] end
+        local was = J.inside and J.inside.name
+        if was == "Upper Blackrock Spire" or was == "Lower Blackrock Spire" then return J.inside end
+    end
     local want = ALIAS[n]
     if want and J.byName[want] then return J.byName[want] end
     for _, d in ipairs(J.dungeons) do
@@ -129,7 +162,7 @@ end
 -- reads it with :Loot to list the dungeon upgrades for your level (2026-11-09).
 function J:Bosses(d)
     local out, seen = {}, {}
-    for _, key in ipairs(d and d.maps or {}) do
+    for _, key in ipairs(d and (d.lists or d.maps) or {}) do
         local m = ns.Atlas and ns.Atlas[key]
         for _, row in ipairs(m and m.rows or {}) do
             if row[3] == "b" and row.npc and not seen[row.npc] then
@@ -162,6 +195,15 @@ function J:EntranceOf(name)
     for _, e in ipairs(ns.Entrances or {}) do
         if e.dungeon == name or e.name == name then return e.at end
     end
+    -- "Scarlet Monastery" = the doors of all its wings ("Scarlet Monastery: Armory" ...): its quests share that name
+    local all
+    for _, e in ipairs(name and ns.Entrances or {}) do
+        if (e.dungeon or ""):find(name .. ": ", 1, true) == 1 then
+            all = all or {}
+            for _, at in ipairs(e.at or {}) do all[#all + 1] = at end
+        end
+    end
+    return all
 end
 
 -- the dungeon a quest's work is in (Data/Quests.lua), or nil: for VoidGPS, so a quest whose objective is inside a
@@ -249,7 +291,7 @@ end
 
 function J:Show(d, mapKey)
     if not d then return end
-    self.cur, self.map, self.sel = d, mapKey or d.main, nil
+    self.cur, self.map, self.sel = d, mapKey or (d == self.inside and d.live) or d.main, nil
     self:Changed("dungeon")
 end
 
@@ -270,6 +312,8 @@ ev:RegisterEvent("PLAYER_ENTERING_WORLD")
 ev:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 ev:RegisterEvent("ITEM_DATA_LOAD_RESULT")      -- RequestLoadItemDataByID's own answer (Sol review)
 ev:RegisterEvent("QUEST_LOG_UPDATE")
+ev:RegisterEvent("ZONE_CHANGED")
+ev:RegisterEvent("ZONE_CHANGED_INDOORS")
 ev:SetScript("OnEvent", function(_, event, arg1, arg2)
     if event == "ADDON_LOADED" and arg1 == ADDON then
         VoidMapDungeonDB = VoidMapDungeonDB or {}
@@ -278,6 +322,16 @@ ev:SetScript("OnEvent", function(_, event, arg1, arg2)
         local d = J:CurrentDungeon()
         J.inside = d
         if d then J:Show(d) elseif J.mode then J:Changed("zone") end
+    elseif event == "ZONE_CHANGED" or event == "ZONE_CHANGED_INDOORS" then
+        -- walking between the halves of one instance (Blackrock Spire): the dungeon shown follows, if it was the one
+        -- you were in (a dungeon you opened yourself stays)
+        if not J.inside then return end
+        local d = J:CurrentDungeon()
+        if d and d ~= J.inside then
+            local follow = J.cur == J.inside
+            J.inside = d
+            if follow then J:Show(d) else J:Changed("live") end
+        end
     elseif event == "GET_ITEM_INFO_RECEIVED" or event == "ITEM_DATA_LOAD_RESULT" then
         if arg1 and pending[arg1] == "asked" then
             if arg2 == false then pending[arg1] = "failed" return end
@@ -357,7 +411,7 @@ local function index()
     local d = J.inside
     if idx.d == d then return idx end
     idx = { d = d, byNpc = {}, byName = {}, byEnc = {} }
-    for _, key in ipairs(d and d.maps or {}) do
+    for _, key in ipairs(d and (d.lists or d.maps) or {}) do
         for _, r in ipairs(ns.Atlas[key].rows) do
             if r[3] == "b" or r[3] == "i" then
                 r.mapKey = key
@@ -506,14 +560,14 @@ end
 function J:NextBoss()
     if not self.cur then return nil end
     -- a dungeon with a route: the route's next stop (its order, its side), not the map's numbering
-    local R = ns.Route
+    local R = ns.DRoute
     local rt = R and R.For(self.cur)
     local i = rt and R.NextIndex(rt)
     local s = i and rt.steps[i]
     local row = s and R.RowFor(s)
     if row then return row, s.map end
     if rt and i and i > #rt.steps then return nil end   -- the route is done: no optional stop becomes "next" (Sol)
-    for _, key in ipairs(self.cur.maps) do
+    for _, key in ipairs(self.cur.lists or self.cur.maps) do
         for _, r in ipairs(ns.Atlas[key].rows) do
             if r[3] == "b" and r.npc and not r.rare and not self:IsKilled(r) then return r, key end
         end

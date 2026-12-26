@@ -111,7 +111,8 @@ local function onClick(row, button)
     if not e or not e.qid then return end
     if IsShiftKeyDown() then
         local link = GetQuestLink and GetQuestLink(e.qid)
-        if link and ChatEdit_InsertLink then ChatEdit_InsertLink(link) end
+        local insert = (ChatFrameUtil and ChatFrameUtil.InsertLink) or ChatEdit_InsertLink   -- (the old name can be switched off)
+        if link and insert then insert(link) end
         return
     end
     if button == "RightButton" then
@@ -247,6 +248,9 @@ M:OnReady(function()
     for _, e in ipairs({ "QUEST_LOG_UPDATE", "QUEST_WATCH_LIST_CHANGED", "SUPER_TRACKING_CHANGED", "QUEST_ACCEPTED", "QUEST_REMOVED" }) do
         pcall(ev.RegisterEvent, ev, e)
     end
-    ev:SetScript("OnEvent", later)
+    ev:SetScript("OnEvent", function(_, e)
+        if e == "SUPER_TRACKING_CHANGED" and _G.VoidLocateBusy then return end   -- our own marker (DungeonRoute.lua, Locate)
+        later()
+    end)
     if W.OnMapChanged then hooksecurefunc(W, "OnMapChanged", later) end
 end)

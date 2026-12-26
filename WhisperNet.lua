@@ -20,7 +20,7 @@
 -- at a time. VoidQuest's ForeverShare.lua is the same design written inline and takes
 -- turns through the same global.
 ----------------------------------------------------------------------
-if (select(2, ...) or {}).dungeonOff then return end   -- VoidMap Dungeon/Gate.lua: retail, or the old VoidDungeon addon is still running
+if (select(2, ...) or {}).netOff then return end   -- VoidMap Dungeon/Gate.lua: neither the quest guide nor the WoW Forever dungeon guide runs there
 local _, ns = ...
 local Net = {}
 ns.WhisperNet = Net
@@ -37,12 +37,23 @@ end
 
 -- One name per player, as the game gives it in Forever ("First Surname").
 function Net.Canon(name)
-    if type(name) ~= "string" or name == "" then return nil end
+    if type(name) ~= "string" or (issecretvalue and issecretvalue(name)) or name == "" then return nil end   -- (secret first: Codex Sol 12-24)
     return name
 end
 
+-- Our own name as other players see it. WoW Forever has regional unique names: UnitName("player") gives the first name
+-- AND the surname (Blizzard_FrameXMLUtil/Camelot/NameUtil.lua: NameUtil.IsPlayerMe), and everyone else's name reaches us
+-- as "First Surname". GetUnitName("player") alone gave "Vede" while lists and whispers name us "Vede Tinkerline", so
+-- we never knew ourselves in a member list or as an owner (found 12-24: the founders weren't recognised).
 function Net.Me()
-    return Net.Canon(GetUnitName and GetUnitName("player") or UnitName("player"))
+    local n, s
+    if UnitName then n, s = UnitName("player") end   -- (not "UnitName and UnitName(...)": an "and" keeps one value, the surname was lost)
+    if type(n) == "string" and type(s) == "string" and not (issecretvalue and (issecretvalue(n) or issecretvalue(s))) and s ~= ""
+        and RegionalUniqueNamesEnabled and RegionalUniqueNamesEnabled() then
+        local c = Constants and Constants.CharacterNameSeparatorConsts
+        return Net.Canon(n .. ((c and c.CHARACTERNAME_SURNAME_SEPARATOR) or " ") .. s)
+    end
+    return Net.Canon(GetUnitName and GetUnitName("player") or n)
 end
 
 ----------------------------------------------------------------------
@@ -170,7 +181,7 @@ end
 -- Marks are timed with time(), not GetTime(). Since 2026-11-09 they're never saved (the user:
 -- "get rid of the offline list"): the addons pass a fresh table, so after a /reload the count can
 -- include logged-off members until their next bounce (5 -> 2 within a minute, live 11-07).
-local UNREACH_FOR = 1800   -- a marked player may be whispered again after this
+local UNREACH_FOR = 3600   -- a marked player may be whispered again after this (was 30 min; 12-22: fewer "No player named" bounces)
 local BOUNCE_WAIT = 5      -- the "No player named" line comes back well within this
 local STALE_MARK  = 7200   -- busy channel only: marks older than this stop being counted
 
@@ -388,7 +399,9 @@ function Net.BlockReason(channel)
         return ("the game turned you away from %s for a moment (it does that right after a loading screen); trying it again."):format(channel)
     end
     if Net.Blocked(channel) then
-        return ("the game won't let you into %s (its owner banned this character). Sharing can't count or reach players until that's lifted."):format(channel)
+        -- (the game only says "not allowed" here, never why; 2026-12-23 live: 244 members inside = most likely full. It
+        -- used to say "its owner banned this character", a guess shown as fact)
+        return ("the game won't let you into %s (it says \"not allowed\"; the channel may be full). Sharing still reaches players heard from lately; VoidNet tries again every 5 minutes."):format(channel)
     end
     local r = Net.Refused(channel)
     if r == "WRONG_PASSWORD" then

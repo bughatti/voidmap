@@ -779,7 +779,7 @@ end
 local function bossRows()
     local m = J.map and ns.Atlas[J.map]
     local out = {}
-    for _, key in ipairs(J.cur and J.cur.maps or {}) do
+    for _, key in ipairs(J.cur and (J.cur.lists or J.cur.maps) or {}) do
         for _, r in ipairs(ns.Atlas[key].rows) do
             if r.npc then out[#out + 1] = r end
         end
@@ -858,13 +858,13 @@ end
 
 local function pathEntries(out)
     -- the best route first (Route.lua), then every boss in map order
-    if ns.Route and ns.Route:PathEntries(out) then out[#out + 1] = { head = "All bosses" } end
+    if ns.DRoute and ns.DRoute:PathEntries(out) then out[#out + 1] = { head = "All bosses" } end
     local here = J.cur and J.cur == J.inside
     local nextRow = here and J.NextBoss and J:NextBoss() or nil
     local done = 0
-    for _, key in ipairs(J.cur and J.cur.maps or {}) do
+    for _, key in ipairs(J.cur and (J.cur.lists or J.cur.maps) or {}) do
         local m = ns.Atlas[key]
-        if #J.cur.maps > 1 then out[#out + 1] = { head = key:find("Ent$") and "Entrance" or m.zone } end
+        if #(J.cur.lists or J.cur.maps) > 1 then out[#out + 1] = { head = key:find("Ent$") and "Entrance" or m.zone } end
         for _, r in ipairs(m.rows) do
             local c = r[3] == "e" and { 0.5, 0.75, 1 } or r[3] == "o" and { 0.55, 0.85, 0.55 } or r.rare and { 1, 0.6, 0.9 } or { 0.92, 0.92, 0.95 }
             local right = (r.npc and ns.Loot and ns.Loot[r.npc]) and "|cff8c8c9eloot|r" or ""
