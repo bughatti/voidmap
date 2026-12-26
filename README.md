@@ -1,8 +1,10 @@
-# VoidMap - World Map & Dungeon Guide
+# VoidMap - World Map, Quest Guide, GPS & Dungeon Guide
 
 **Works on:** WoW Midnight · WoW Forever
 
-> **Please update (December 8, 2026):** on WoW Forever, Void sharing could still show "blocked" (the Players online box) for up to an hour after a loading screen, so your addons stopped finding other Void players. This version tries the channel again instead. Update in the CurseForge app.
+> **One addon now (December 26, 2026): VoidMap brings together the world map, the dungeon guide (was VoidDungeon), the quest guide (was VoidQuest) and the GPS (was VoidGPS).** Your quests, quest givers, routes, searches, rare log, dungeon pins and runs move over by themselves the first time VoidMap loads. Updating any of the old addons in the CurseForge app installs VoidMap for you. Don't want a part? VoidMap's settings list them (World map, Dungeon guide, Quest guide, GPS): uncheck any you don't use.
+>
+> **Please update before December 31:** on WoW Forever the shared Void network moves to a new channel every hour from then, and versions from before December 24 can't follow it.
 
 **The world map in a window of its own: everything Blizzard's map does, in the Void look, with your quests beside it. And a dungeon guide: on retail every dungeon and raid with the bosses' tips for your role, the loot for your spec and your Mythic+ runs; on WoW Forever the guide the game doesn't have: dungeon maps, your quests, boss loot and the way through.**
 
