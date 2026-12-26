@@ -211,7 +211,10 @@ end
 local function senderHash(name)
     local h, s = 5381, salt() .. name
     for i = 1, #s do h = (h * 33 + s:byte(i)) % 16777216 end
-    return ("%06x"):format(h)
+    local out = ("%06x"):format(h)
+    -- (the name behind it, this session only: the swarm's contribution credit goes by name, 12-26)
+    if VoidSwarm and VoidSwarm.NoteHolder and type(name) == "string" then VoidSwarm.NoteHolder(out, (name:match("^([^%-]+)") or name)) end
+    return out
 end
 
 -- PRIVACY hold, also across /reload: a find is "fresh" until it went out or HOLD_MAX passed.
