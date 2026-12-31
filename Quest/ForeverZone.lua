@@ -34,10 +34,14 @@ function F:Active() return ns.Quests ~= nil end
 -- Data
 ----------------------------------------------------------------------
 -- One quest as a table. Raw rows are positional (see ForeverQuests.lua's header).
+-- (retail since 12-31: the Quest Book reads ns.RetailQuests there; F:Active stays WoW Forever only)
+local function QD() return ns.Quests or ns.RetailQuests end
+local function QN() return ns.QuestNames or ns.RetailQuestNames or {} end
+F.QD, F.QN = QD, QN
 function F:Info(id)
-    local r = ns.Quests and ns.Quests[id]
+    local r = QD() and QD()[id]
     if not r then return nil end
-    local names = ns.QuestNames or {}
+    local names = QN()
     return {
         id = id, title = r[1], zone = names[r[2]], faction = r[3], xp = r[4], money = r[5],
         flags = r[6], classes = r[7], races = r[8], group = names[r[9]], rewards = r[10],
@@ -147,7 +151,7 @@ end
 
 -- the best split known for a quest: { given, choice, known, names, source = "log"/"giver"/"data" }
 function F:RewardSplit(qid)
-    local r = ns.Quests and ns.Quests[qid]
+    local r = QD() and QD()[qid]
     local data = self:ParseRewards(r and r[10], r and r[11])
     local given, choice, source
     if safe(C_QuestLog.GetLogIndexForQuestID, qid) then
@@ -742,6 +746,29 @@ end
 function F:Spot(id)
     local s = VQ.Starts and VQ.Starts:Get(id)
     if s and s.m and s.x and s.y and s.m > 0 and s.x > 0 and s.y > 0 then return s end
+    return self:OfferSpot(id)
+end
+
+-- Retail: where the game itself shows the quest on offer (the "!" of a quest line's next quest), on the map you're on
+-- or the maps above it. The game asks for these per map (RequestQuestLinesForMap); a map asked once answers next time.
+-- WoW Forever has no quest lines: nil there.
+local askedLines = {}
+function F:OfferSpot(id)
+    if not (C_QuestLine and C_QuestLine.GetAvailableQuestLines) or ns.Quests then return nil end
+    local B = VQ.Book   -- the Quest Book's scan of every zone; only while the game still offers it (Sol 12-31)
+    local seen = B and B.offerSpot and B.offered and B.offered[id] and B.offerSpot[id]
+    if seen then return seen end
+    local m = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+    for _ = 1, 4 do
+        if not m or m == 0 then break end
+        if not askedLines[m] and C_QuestLine.RequestQuestLinesForMap then askedLines[m] = true; safe(C_QuestLine.RequestQuestLinesForMap, m) end
+        for _, q in ipairs(safe(C_QuestLine.GetAvailableQuestLines, m) or {}) do
+            if q.questID == id and q.x and q.y and q.x > 0 and q.y > 0 then return { m = m, x = q.x, y = q.y, how = "offer" } end
+        end
+        local info = safe(C_Map.GetMapInfo, m)
+        m = info and info.parentMapID
+    end
+    return nil
 end
 
 -- byZone[name] = { ids } (built once)

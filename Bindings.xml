@@ -23,4 +23,10 @@
         if VoidGPS_BindStop then VoidGPS_BindStop() end
     </Binding>
     <Binding name="CLICK VoidGPSTargetButton:LeftButton" category="ADDONS"/>
+    <Binding name="VOIDCS_SERMON_DOOR" header="VOIDCHEATSHEET" category="ADDONS">if VoidCheatSheet_SermonKey then VoidCheatSheet_SermonKey("DOOR") end</Binding>
+    <Binding name="VOIDCS_SERMON_LEFT" category="ADDONS">if VoidCheatSheet_SermonKey then VoidCheatSheet_SermonKey("LEFT") end</Binding>
+    <Binding name="VOIDCS_SERMON_FAR" category="ADDONS">if VoidCheatSheet_SermonKey then VoidCheatSheet_SermonKey("FAR") end</Binding>
+    <Binding name="VOIDCS_SERMON_RIGHT" category="ADDONS">if VoidCheatSheet_SermonKey then VoidCheatSheet_SermonKey("RIGHT") end</Binding>
+    <Binding name="VOIDCS_SERMON_GO" category="ADDONS">if VoidCheatSheet_SermonKey then VoidCheatSheet_SermonKey("HUB") end</Binding>
+    <Binding name="VOIDCS_SERMON_RESET" category="ADDONS">if VoidCheatSheet_SermonKey then VoidCheatSheet_SermonKey("RESET") end</Binding>
 </Bindings>

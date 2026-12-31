@@ -2888,6 +2888,19 @@ function mod:EnsurePanel()
             f.fastBtn:SetScript("OnEnter", function(s) VQ.FastLevel:Tooltip(s) end)
             f.fastBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
         end
+    elseif ns.RetailQuests and VQ.Book then
+        -- retail (12-31): the Quest Book there too (Blizzard's retail quest data, every zone, search by reward)
+        f.bookBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        f.bookBtn:SetSize(46, 18); f.bookBtn:SetPoint("TOPRIGHT", f.zoneBtn, "TOPLEFT", -3, 0)
+        f.bookBtn:SetText("Book")
+        f.bookBtn:SetScript("OnClick", function() VQ.Book:Toggle() end)
+        f.bookBtn:SetScript("OnEnter", function(s)
+            GameTooltip:SetOwner(s, "ANCHOR_LEFT")
+            GameTooltip:AddLine("Quest Book")
+            GameTooltip:AddLine("Every quest in every zone: what you've done, what you can do now, what comes later. Search by quest, zone or reward item.", 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        f.bookBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
     end
 
     -- (2026-11-10: no Share button any more; each quest line has a small "S" in a group, see

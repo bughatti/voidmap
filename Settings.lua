@@ -90,6 +90,10 @@ VoidHubLaunchers.VoidMap = {
         add("map", "World map")
         add("quest", "Quest guide", "VoidQuest")
         add("gps", "GPS", "VoidGPS")
+        -- retail: the boss sheets (was VoidCheatSheet, 12-31)
+        if rawget(_G, "VoidCheatSheet_Toggle") and not ns.oldSheets then
+            out[#out + 1] = { label = "Cheat sheets", addon = "VoidCheatSheet", onClick = function() VoidCheatSheet_Toggle() end }
+        end
         return out
     end,
     onClick = function() if M.ToggleWindow then M:ToggleWindow() end end,

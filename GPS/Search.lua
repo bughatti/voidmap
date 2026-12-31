@@ -112,6 +112,8 @@ local RAIDS = {
 }
 S.RAIDS = RAIDS   -- (tools/cmd/vgps-search-test)
 
+-- an NPC learned (LearnNPC.lua): the index is built again on the next search
+function ns.SearchDirty() index = nil end
 local function buildIndex()
     index = {}
     goods = {}
@@ -136,6 +138,19 @@ local function buildIndex()
     -- vendors you've opened that the list doesn't have (Costs.lua: Dala Fairmaw's bag was found, she wasn't)
     local known = {}
     for _, n in ipairs(ns.NPCS or {}) do known[n[1]] = true end
+    -- NPCs you talked to (LearnNPC.lua; retail has no NPC list; before the vendors below, Sol 12-31: an innkeeper who sells food keeps "Innkeeper"): name and title, so "innkeeper" or "cooking trainer" finds
+    -- them like the shipped ones (12-31)
+    for _, n in pairs(VoidMapGPSDB and VoidMapGPSDB.npcs or {}) do
+        if type(n) == "table" and n.name and n.map and n.x and n.y and not known[n.name] and (fac == "" or not n.fac or tostring(n.fac):find(fac, 1, true)) then
+            known[n.name] = true
+            local title = n.title or ""
+            if title == "" then   -- no title: a vendor you opened is still a "vendor"
+                for _, st in pairs(VoidMapGPSDB.stock or {}) do if type(st) == "table" and st.name == n.name then title = "Vendor" break end end
+            end
+            index[#index + 1] = { kind = "npc", name = n.name, sub = title, map = n.map, x = n.x, y = n.y, npc = true,
+                lname = n.name:lower(), lsub = title:lower() }
+        end
+    end
     for _, s in pairs(VoidMapGPSDB and VoidMapGPSDB.stock or {}) do
         if type(s) == "table" and s.name and s.map and s.x and s.y and not known[s.name] and (fac == "" or not s.fac or s.fac == fac) then
             known[s.name] = true

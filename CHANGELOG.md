@@ -1,5 +1,12 @@
 # VoidMap Changelog
 
+## 0.7.0 — 2026-12-31
+
+- **The cheat sheets are part of VoidMap now (was VoidCheatSheet).** On retail, every boss in the dungeon guide shows our short version and the tip for your role under the Adventure Guide's, with a link to the whole sheet. The sheet still pops up on pull in raids, the Mythic+ pool and delves, `/cs` still opens it, and your sheet settings move over by themselves. Updating VoidCheatSheet installs VoidMap.
+- **The Quest Book on retail.** Every quest in every zone, grouped by continent: what you've done, what's in your log, what you can do now and what comes later, with search by quest, zone or reward item. "Can do now" is what the game offers this character right now (checked on the zone maps while the book is open). Open it with **Book** at the bottom of the quest guide or `/vq book`.
+- Clicking a quest takes you to where it starts: where any of your characters saw it offered, or, on retail, where the game shows it on the map.
+- **GPS search on retail learns as you play:** what each vendor sells, and the name, title and spot of NPCs you talk to, so "innkeeper", "cooking trainer" or an item name finds them. It starts empty and stays on your PC.
+
 ## 0.6.1 — 2026-12-31
 
 - **Player data wins:** where Void players saw something themselves (you, or 2+ players agreeing), that now beats the open game data we ship to fill the gaps.

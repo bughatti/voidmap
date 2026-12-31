@@ -2,10 +2,10 @@
 ## Title: |cff00c7ffVoidMap|r
 ## Notes: The world map in a Void window: same navigation, filters and pins, our own look, a quest list beside it. A quest guide: your next step, where quests start and what they are worth. A GPS: type a place, an NPC or a service and get a route there, through zones. And a dungeon guide: on retail bosses with tips for your role, loot for your spec and your Mythic+ runs; on WoW Forever dungeon maps, quests, boss loot, the path and boss tips
 ## Author: Vede
-## Version: 0.6.1
+## Version: 0.7.0
 ## OptionalDeps: VoidCheatSheet, VoidGPS, VoidQuest
-## SavedVariables: VoidMapDB, VoidMapDungeonDB, VoidMapMarkDB, VoidMapGPSDB, VoidMapQuestDB, VoidPresenceDB, VoidNet12DB
-## SavedVariablesPerCharacter: VoidHubCharDB, VoidMapDungeonCharDB, VoidMapCharDB, VoidMapQuestCharDB
+## SavedVariables: VoidMapDB, VoidMapDungeonDB, VoidMapMarkDB, VoidMapGPSDB, VoidMapQuestDB, VoidPresenceDB, VoidNet12DB, VoidMapSheetsDB
+## SavedVariablesPerCharacter: VoidHubCharDB, VoidMapDungeonCharDB, VoidMapCharDB, VoidMapQuestCharDB, VoidMapSheetsCharDB
 ## LoadSavedVariablesFirst: 1
 ## IconTexture: Interface\Icons\INV_Misc_Map_01
 
@@ -17,6 +17,8 @@ Parts.lua
 Core.lua
 # VoidMap's data: one copy of each kind of fact, read by every part, loaded whatever parts run (merge stage 4)
 Data\QuestInfo.lua
+# retail quests (Blizzard's retail Game Data API; the Quest Book there, 12-31): not even parsed on WoW Forever
+Data\RetailQuests.lua [ExcludeLoadGameType camelot]
 Data\ItemInfo.lua
 Data\Entrances.lua
 Data\Givers.lua
@@ -81,6 +83,15 @@ Dungeon\ResetCheck.lua
 # the dungeon guide on retail (the game's own Adventure Guide data); Dungeon\Gate.lua turns it off on WoW Forever
 Retail\Journal.lua
 Retail\Guide.lua
+# the boss sheets on retail (was the VoidCheatSheet addon until VoidMap 0.7): raids, the Mythic+ pool and delves, the
+# sheet on pull, the Venomfall pad. Part of the retail dungeon guide (retailOff); Move.lua hands the old data over first.
+Retail\Sheets\Move.lua [ExcludeLoadGameType camelot]
+Retail\Sheets\Data.lua [ExcludeLoadGameType camelot]
+Retail\Sheets\DungeonData.lua [ExcludeLoadGameType camelot]
+Retail\Sheets\DelveData.lua [ExcludeLoadGameType camelot]
+Retail\Sheets\Sheets.lua [ExcludeLoadGameType camelot]
+Retail\Sheets\VenomfallSermon.lua [ExcludeLoadGameType camelot]
+Retail\Sheets\SheetsMinimap.lua [ExcludeLoadGameType camelot]
 # the quest guide (was the VoidQuest addon until VoidMap 0.5.0); every Quest\*.lua stands down while the part is off
 # (Parts.lua: ns.questOff). PresenceBox, Route and MinimapHover are shared files at VoidMap's root.
 Quest\Core.lua
@@ -139,6 +150,7 @@ GPS\Geo.lua
 GPS\Skin.lua
 GPS\Drops.lua
 GPS\Costs.lua
+GPS\LearnNPC.lua
 GPS\Nodes.lua
 GPS\Recipes.lua
 GPS\Router.lua

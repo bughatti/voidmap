@@ -177,9 +177,34 @@ local function bossLines(out, d)
             if #o.parts == 0 and #o.abilities == 0 then
                 out[#out + 1] = { text = "The Adventure Guide has nothing on this boss.", indent = 1, r = 0.55, g = 0.55, b = 0.6, size = 10 }
             end
+            -- our own boss sheet (Retail\Sheets: was VoidCheatSheet until 12-31): the short version and the tip for your role,
+            -- and a line that opens the whole sheet (the user: "The cheat sheet is going to move into void map completely")
+            local sh = G.Sheet(b.name)
+            if sh then
+                out[#out + 1] = { text = "Our cheat sheet", indent = 1, r = 1, g = 0.82, b = 0.3, size = 10 }
+                if sh.tldr and sh.tldr ~= "" then out[#out + 1] = { text = sh.tldr, indent = 1, r = 0.88, g = 0.88, b = 0.9 } end
+                local tip = (mine == 0 and sh.tank) or (mine == 2 and sh.healer) or sh.dps
+                if tip and tip ~= "" then
+                    out[#out + 1] = { text = (R.ROLE_NAME[mine] or "You") .. ": " .. tip, indent = 2, r = 0.85, g = 0.85, b = 0.88 }
+                end
+                out[#out + 1] = { text = "Open the full cheat sheet", indent = 1, r = 0.45, g = 0.7, b = 0.9, size = 10,
+                    tip = { sh.name, "Every ability, the phases, positioning, wipes and the tips for each role." },
+                    click = function() if SlashCmdList and SlashCmdList.VOIDCHEATSHEET then SlashCmdList.VOIDCHEATSHEET(sh.name) end end }
+            end
             out[#out].gap = 6
         end
     end
+end
+
+-- our boss sheet for a boss name (Retail\Sheets\*.lua, VoidCheatSheetData), or nil: exact name first, then the
+-- loose key the sheets use (lower case, spaces gone)
+function G.Sheet(name)
+    local D = rawget(_G, "VoidCheatSheetData")
+    if not (D and type(name) == "string") then return nil end
+    local e = D.byExactName and D.byExactName[name]
+    if e then return e end
+    local low = name:lower()
+    return D.byName and (D.byName[low] or D.byName[(low:gsub("%s+", ""))]) or nil
 end
 
 local function lootLines(out, d)

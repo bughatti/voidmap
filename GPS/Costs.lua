@@ -143,11 +143,13 @@ local function learnStock(n)
 end
 
 local function scan()
-    if not G.FOREVER then return end   -- costs and vendor lists are WoW Forever data (audit 2026-11-09)
     local n = safe(GetMerchantNumItems) or 0
     local vendor = UnitName("npc")
     if n == 0 or not vendor or secret(vendor) then return end
+    -- what this vendor sells and where they stand: on retail too since 12-31 (our own data for the retail GPS search,
+    -- the user: "build out the void map ... similar to the forever stuff, but for retail"); stays on this PC
     learnStock(n)
+    if not G.FOREVER then return end   -- costs and vendor lists are WoW Forever data (audit 2026-11-09)
     VoidMapGPSDB.costs = VoidMapGPSDB.costs or {}
     local db, changed = VoidMapGPSDB.costs, false
     for i = 1, n do

@@ -18,7 +18,7 @@ if (select(2, ...) or {}).questOff then return end   -- VoidMap Parts.lua: the Q
 -- Quest levels load from the server a few at a time while the book is open and are saved
 -- (VoidMapQuestDB.qlv), so the first open fills in over a few minutes and later opens are instant.
 ----------------------------------------------------------------------
-if (select(4, GetBuildInfo()) or 0) >= 100000 then return end   -- WoW Forever only
+-- (both games since 12-31: retail reads ns.RetailQuests, Blizzard's retail Game Data API, grouped by the game's continents)
 
 local _, ns = ...
 local VQ = VoidQuest
@@ -31,6 +31,9 @@ local CAT_W, CAT_ROW, CAT_ROWS = 200, 18, 26
 local ROW_H, ROWS = 28, 15
 local MAX_ICONS = 6
 local KALIMDOR, EASTERN = 1414, 1415
+local RETAIL = (select(4, GetBuildInfo()) or 0) >= 100000
+local function QD() return ns.Quests or ns.RetailQuests end
+local function QN() return ns.QuestNames or ns.RetailQuestNames or {} end
 
 local function safe(fn, ...) if not fn then return nil end local ok, a, b, c = pcall(fn, ...) if ok then return a, b, c end end
 local function FZ() return VQ.Forever end
@@ -42,12 +45,26 @@ B.cat, B.filter, B.query = "summary", "all", nil
 ----------------------------------------------------------------------
 local all, byZone, zoneCont, byId   -- built once per login (eligibility depends on the character)
 
+-- retail: every continent the game has (Cosmic map's continents), each zone under it; zone name -> continent map ID
+local CONTS = { KALIMDOR, EASTERN }
+B.contName = { [KALIMDOR] = "Kalimdor", [EASTERN] = "Eastern Kingdoms" }
+local function retailContinents()
+    local contType = (Enum and Enum.UIMapType and Enum.UIMapType.Continent) or 2
+    local list, seen = {}, {}
+    for _, c in ipairs(safe(C_Map.GetMapChildrenInfo, 946, contType, true) or {}) do
+        if c.mapID and c.name and not seen[c.mapID] then seen[c.mapID] = true; list[#list + 1] = c.mapID; B.contName[c.mapID] = c.name end
+    end
+    return list
+end
 local function continentsOfZones()
     local out = {}
     local zoneType = (Enum and Enum.UIMapType and Enum.UIMapType.Zone) or 3
-    for _, cont in ipairs({ KALIMDOR, EASTERN }) do
+    if RETAIL then CONTS = retailContinents() end
+    B.zoneMaps = {}
+    for _, cont in ipairs(CONTS) do
         for _, z in ipairs(safe(C_Map.GetMapChildrenInfo, cont, zoneType, true) or {}) do
             if z.name then out[z.name] = cont end
+            if z.name and z.mapID then B.zoneMaps[#B.zoneMaps + 1] = z.mapID end
         end
     end
     return out
@@ -228,14 +245,15 @@ local function Build()
     local F = FZ()
     all, byZone, byId = {}, {}, {}
     zoneCont = continentsOfZones()
-    local names = ns.QuestNames or {}
-    for id, r in pairs(ns.Quests or {}) do
+    local names = QN()
+    for id, r in pairs(QD() or {}) do
         local t = (r[1] or ""):lower()
         local dev = t:find("test quest", 1, true) or t:find("[dnt]", 1, true) or t:find("[ph]", 1, true) or t:find("deprecated", 1, true)
-        if not dev and F:Eligible(r) then
+        local gone = RETAIL and VoidMapQuestDB and VoidMapQuestDB.qgone and VoidMapQuestDB.qgone[id]
+        if not dev and not gone and F:Eligible(r) then
             local zone = names[r[2]] or names[r[9]] or "Other"
             local e = { id = id, title = r[1], zone = zone, rewards = r[10] or "", ids = r[11] or "", flags = r[6] or "",
-                xp = r[4] or 0, bag = F.BagOf and F:BagOf(r) or nil }
+                xp = r[4] or 0, bag = (not RETAIL and F.BagOf) and F:BagOf(r) or nil }
             e.tz = Norm(e.title .. " " .. zone)                 -- quest name + zone: always searchable
             e.names = RewardNames(e.rewards, e.ids)
             e.search = Norm(e.title .. " " .. zone .. " " .. e.rewards:gsub("^unsplit:", ""))
@@ -417,7 +435,7 @@ local function Classify(e)
     -- level not loaded yet: estimate it from the rewards' required level (Blizzard's item table), so a
     -- level-60 Silithus quest isn't "can do now" at 31 while it loads (blue leather pants, 2026-11-10)
     e.est = nil
-    if e.level == 0 then
+    if e.level == 0 and not RETAIL then   -- (retail item levels run into the hundreds: no estimate from them)
         local best = 0
         for tok in e.ids:gmatch("%d+") do
             -- Forever's item table leaves RequiredLevel at 0 for many items; Classic gear is about
@@ -428,7 +446,15 @@ local function Classify(e)
         end
         if best > 0 then e.est = best end
     end
-    if st == "open" then
+    if st == "open" and RETAIL then
+        if B.offered[e.id] then
+            st = "can"
+            local t = safe(C_QuestLog.IsQuestTrivial, e.id)
+            if t and not (issecretvalue and issecretvalue(t)) then e.low = true end
+        else
+            st = "later"
+        end
+    elseif st == "open" then
         local me = UnitLevel("player") or 0
         local b = VoidMapQuestCharDB and VoidMapQuestCharDB.blocked and VoidMapQuestCharDB.blocked[e.id]
         if b and me <= b then st = "later"
@@ -455,7 +481,96 @@ end
 
 -- background: ask the server for quest levels a few at a time while the book is open
 local queue, qpos, loader = nil, 1, nil
+-- Retail (12-31): Blizzard's retail quest data still lists quests the game took out (old pre-Cataclysm versions and the
+-- like) and marks none of them, and the server still loads most of them (tried live: 2 of 3,000 failed). So on retail
+-- "can do" is what the GAME offers this character now: a quest line's next quest on a zone map ("!", the
+-- QuestOfferDataProvider's own source: C_QuestLine.GetAvailableQuestLines + GetForceVisibleQuests) or a task / world
+-- quest offer (C_TaskQuest.GetQuestsOnMap, isQuestStart). While the book is open every zone map is asked once per
+-- session, a few a second (RequestQuestLinesForMap, read back a moment later); the rest not done is "later" (not
+-- offered to you now: an earlier quest first, too low, or gone from the game).
+B.offered = {}
+B.offerSpot = {}   -- [questID] = { m, x, y, how = "offer" }: where the game shows it (Astra 12-31: a quest offered in another
+                   -- zone had no spot to route to)
+local offerBy = {}   -- map -> { [questID] = true }: each map's current offers (Sol 12-31: a read REPLACES the map's set, so a
+                     -- quest a map stopped offering leaves "can do"); B.offered = all maps together
+local scanner, spos, scanDone = nil, 1, false
+local function rebuildOffered()
+    local all2 = {}
+    for _, set in pairs(offerBy) do for id in pairs(set) do all2[id] = true end end
+    B.offered = all2
+end
+-- -> true when this map's offers changed
+local function readOffers(m)
+    local set = {}
+    local spots = B.offerSpot
+    for _, q in ipairs(safe(C_QuestLine.GetAvailableQuestLines, m) or {}) do
+        if q.questID then
+            set[q.questID] = true
+            if q.x and q.y and q.x > 0 and q.y > 0 then spots[q.questID] = { m = m, x = q.x, y = q.y, how = "offer" } end
+        end
+    end
+    for _, id in ipairs(safe(C_QuestLine.GetForceVisibleQuests, m) or {}) do set[id] = true end
+    for _, t in ipairs(safe(C_TaskQuest.GetQuestsOnMap, m) or {}) do
+        if t.isQuestStart and t.questID then
+            set[t.questID] = true
+            if t.x and t.y and t.x > 0 and t.y > 0 then spots[t.questID] = { m = m, x = t.x, y = t.y, how = "offer" } end
+        end
+    end
+    local old, changed = offerBy[m] or {}, false
+    for id in pairs(set) do if not old[id] then changed = true break end end
+    if not changed then for id in pairs(old) do if not set[id] then changed = true break end end end
+    if changed then offerBy[m] = set; rebuildOffered() end
+    return changed
+end
+local function StartChecker()
+    if not RETAIL or scanner or scanDone or not B.zoneMaps or not C_QuestLine then return end
+    local maps, LAG = B.zoneMaps, 3
+    scanner = C_Timer.NewTicker(0.3, function()
+        if not (B.win and B.win:IsShown()) then
+            if scanner then scanner:Cancel(); scanner = nil end
+            return
+        end
+        local m = maps[spos]
+        if m then safe(C_QuestLine.RequestQuestLinesForMap, m) end
+        local back = maps[spos - LAG]
+        if back and readOffers(back) then
+            for _, x in ipairs(all) do if x.status == "later" or x.status == "can" then x.status = nil end end
+            if B.Redraw then B.Redraw() end
+        end
+        spos = spos + 1
+        if spos > #maps + LAG then
+            scanDone = true
+            if scanner then scanner:Cancel(); scanner = nil end
+            B.RereadOffers()   -- answers that came after their read (Astra 12-31: the requests are asynchronous)
+        end
+    end)
+end
+-- read every asked map again (the game keeps the answers: no request, cheap): when the scan ends, and on QUESTLINE_UPDATE
+-- (the game's own "quest lines changed" signal, which QuestOfferDataProvider listens to)
+function B.RereadOffers()
+    if not (RETAIL and B.zoneMaps) then return end
+    local new = false
+    for i = 1, math.min(spos - 1, #B.zoneMaps) do if readOffers(B.zoneMaps[i]) then new = true end end
+    if new then
+        for _, x in ipairs(all or {}) do if x.status == "later" or x.status == "can" then x.status = nil end end
+    end
+    if B.Redraw then B.Redraw() end
+end
+-- a quest taken, turned in or dropped, or a level: what the game offers changes; start over (Astra 12-31: offers only
+-- ever added up, so a quest a turn-in unlocked stayed "later" and a gone offer stayed "can do")
+function B.ResetOffers()
+    if not RETAIL then return end
+    if scanner then scanner:Cancel(); scanner = nil end
+    B.offered, spos, scanDone = {}, 1, false
+    B.offerSpot = {}
+    offerBy = {}
+    if B.win and B.win:IsShown() then StartChecker() end
+end
+B.StartChecker = StartChecker
+function B.ScanState() return scanDone, math.min(spos, #(B.zoneMaps or {})), #(B.zoneMaps or {}) end
+
 local function StartLoader()
+    StartChecker()
     if loader then return end
     queue, qpos = {}, 1
     for _, e in ipairs(all) do
@@ -483,7 +598,9 @@ local cats   -- { { header = "Kalimdor" } | { key, label, list } }
 local function Categories()
     Build()
     cats = { { key = "summary", label = "Summary" } }
-    local groups = { { KALIMDOR, "Kalimdor" }, { EASTERN, "Eastern Kingdoms" }, { false, "Dungeons & other" } }
+    local groups = {}
+    for _, c in ipairs(CONTS) do groups[#groups + 1] = { c, B.contName[c] or ("Continent " .. c) } end
+    groups[#groups + 1] = { false, RETAIL and "Dungeons, holidays & other" or "Dungeons & other" }
     for _, g in ipairs(groups) do
         local zs = {}
         for zone, list in pairs(byZone) do
@@ -496,6 +613,7 @@ local function Categories()
             for _, z in ipairs(zs) do cats[#cats + 1] = z end
         end
     end
+    if RETAIL then return cats end   -- (the bag list is WoW Forever's bag data)
     local bags = {}
     for _, e in ipairs(all) do if e.bag then bags[#bags + 1] = e end end
     cats[#cats + 1] = { header = "Rewards" }
@@ -863,6 +981,23 @@ local function Render()
     if isSummary and not B.query then
         local tot = Counts(all)
         SetBar(win.sumBars.all, tot.done, tot.all)
+        if RETAIL and win.sumBar1 then
+            -- the continent you're on: walk up from your map
+            local m, cur = C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player"), nil
+            local contType = (Enum and Enum.UIMapType and Enum.UIMapType.Continent) or 2
+            for _ = 1, 6 do
+                local info = m and safe(C_Map.GetMapInfo, m)
+                if not info then break end
+                if info.mapType == contType then cur = info.mapID break end
+                m = info.parentMapID
+            end
+            win.sumLabel1:SetText(cur and (B.contName[cur] or "This continent") or "This continent")
+            local d, t = 0, 0
+            for _, e in ipairs(all) do
+                if cur and zoneCont[e.zone] == cur then t = t + 1; if e.status == "done" then d = d + 1 end end
+            end
+            SetBar(win.sumBar1, d, t)
+        end
         for cont, bar in pairs(win.sumBars.cont) do
             local d, t = 0, 0
             for _, e in ipairs(all) do
@@ -873,6 +1008,10 @@ local function Render()
         end
         win.sumText:SetText(("|cffffffff%d|r can do now  ·  |cffffd200%d|r in your log  ·  |cff888888%d|r later  ·  |cff66ff66%d|r done")
             :format(tot.can, tot.log, tot.later, tot.done))
+        if RETAIL and B.ScanState then   -- the offer scan (StartChecker): "can do" grows while it runs
+            local done, n, total = B.ScanState()
+            if not done and total > 0 then win.sumText:SetText(win.sumText:GetText() .. ("   |cff888888(checking what's offered: zone %d of %d)|r"):format(n, total)) end
+        end
     end
     local top = (isSummary and not B.query) and -150 or -64
     win.list:ClearAllPoints()
@@ -1032,10 +1171,15 @@ local function BuildWindow()
     end
     label("All quests you can do", 0)
     f.sumBars.all = Bar(f.summary, 380, 14); f.sumBars.all:SetPoint("TOPLEFT", 170, 0)
-    label("Kalimdor", -20)
+    f.sumLabel1 = label("Kalimdor", -20)
     f.sumBars.cont[KALIMDOR] = Bar(f.summary, 380, 14); f.sumBars.cont[KALIMDOR]:SetPoint("TOPLEFT", 170, -20)
-    label("Eastern Kingdoms", -40)
+    f.sumLabel2 = label("Eastern Kingdoms", -40)
     f.sumBars.cont[EASTERN] = Bar(f.summary, 380, 14); f.sumBars.cont[EASTERN]:SetPoint("TOPLEFT", 170, -40)
+    if RETAIL then   -- retail: one bar, the continent you're on (named when the book draws)
+        f.sumBar1 = f.sumBars.cont[KALIMDOR]
+        f.sumBars.cont[EASTERN]:Hide(); f.sumLabel2:Hide()
+        f.sumBars.cont = {}
+    end
     f.sumText = f.summary:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.sumText:SetPoint("TOPLEFT", 0, -64)
 
@@ -1129,7 +1273,7 @@ function B:SelfTest()
 end
 
 function B:Toggle()
-    if not (ns.Quests and FZ()) then VQ:Print("the Quest Book is for WoW Forever."); return end
+    if not (QD() and FZ()) then VQ:Print("the Quest Book's data isn't loaded."); return end
     win = win or BuildWindow()
     B.win = win
     win:SetShown(not win:IsShown())
@@ -1141,12 +1285,14 @@ end
 -- quest still without one; QUEST_LOG_UPDATE turns the grey "?" yellow while the book is open.
 local pending, staleAll
 local ev = CreateFrame("Frame")
+local lineTimer
 for _, e in ipairs({ "QUEST_DATA_LOAD_RESULT", "QUEST_TURNED_IN", "QUEST_ACCEPTED", "QUEST_REMOVED", "PLAYER_LEVEL_UP",
-    "QUEST_LOG_UPDATE", "GET_ITEM_INFO_RECEIVED" }) do
+    "QUEST_LOG_UPDATE", "GET_ITEM_INFO_RECEIVED", RETAIL and "QUESTLINE_UPDATE" or nil }) do
     pcall(ev.RegisterEvent, ev, e)
 end
 local function Redraw()
     if pending or not (win and win:IsShown()) then return end
+    B.Redraw = B.Redraw or Redraw
     pending = true
     C_Timer.After(0.5, function() pending = nil; Render() end)
 end
@@ -1163,7 +1309,16 @@ ev:SetScript("OnEvent", function(_, e, qid, ok)
         if DropArrived(qid, ok) and B.query and drops then Redraw() end
         return
     end
-    -- accepted / turned in / abandoned / level: every status may change
+    if e == "QUESTLINE_UPDATE" then   -- retail: quest-line answers in (the offer scan)
+        -- requestRequired: the cached answers are out of date, ask again (Sol 12-31; QuestOfferDataProvider does the same)
+        if RETAIL and qid == true then if B.ResetOffers then B.ResetOffers() end return end
+        if RETAIL and not lineTimer then
+            lineTimer = C_Timer.NewTimer(1, function() lineTimer = nil; if B.RereadOffers then B.RereadOffers() end end)
+        end
+        return
+    end
+    -- accepted / turned in / abandoned / level: every status may change (and, on retail, what the game offers)
+    if B.ResetOffers then B.ResetOffers() end
     if win and win:IsShown() then
         for _, x in ipairs(all) do x.status = nil end
         Redraw()
@@ -1171,6 +1326,7 @@ ev:SetScript("OnEvent", function(_, e, qid, ok)
         staleAll = true
     end
 end)
+B.Redraw = Redraw   -- (the retail offer scan redraws as offers come in)
 function B:CheckStale()
     if staleAll and all then
         staleAll = nil

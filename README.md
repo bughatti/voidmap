@@ -2,7 +2,7 @@
 
 **Works on:** WoW Midnight · WoW Forever
 
-> **One addon now (December 26, 2026): VoidMap brings together the world map, the dungeon guide (was VoidDungeon), the quest guide (was VoidQuest) and the GPS (was VoidGPS).** Your quests, quest givers, routes, searches, rare log, dungeon pins and runs move over by themselves the first time VoidMap loads. Updating any of the old addons in the CurseForge app installs VoidMap for you. Don't want a part? VoidMap's settings list them (World map, Dungeon guide, Quest guide, GPS): uncheck any you don't use.
+> **One addon now (December 26, 2026): VoidMap brings together the world map, the dungeon guide (was VoidDungeon, and VoidCheatSheet's boss cheat sheets on retail), the quest guide (was VoidQuest) and the GPS (was VoidGPS).** Your quests, quest givers, routes, searches, rare log, dungeon pins and runs move over by themselves the first time VoidMap loads. Updating any of the old addons in the CurseForge app installs VoidMap for you. Don't want a part? VoidMap's settings list them (World map, Dungeon guide, Quest guide, GPS): uncheck any you don't use.
 >
 > **Why one addon:** the world map, the quest guide, the GPS and the dungeon guide all deal with the same places, NPCs and routes, so they are one addon now, not four downloads: one install, one update, one look. A part you turn off runs nothing at all.
 >
@@ -54,11 +54,26 @@ The **Dungeons** button in VoidMap's title bar opens any dungeon or raid beside 
 
 - **The map** is the game's own map of the dungeon, with its boss pins. The bar above it turns into the dungeon's own: **< World map**, the dungeon (click to pick another) and its **Floor**
 - **Pick** any dungeon: this season's Mythic+ dungeons first, then every expansion's dungeons and raids
+- **Our cheat sheets** (was the VoidCheatSheet addon): under each boss, our own short version and the tip for **your role**, and a link to the whole sheet (every ability, phases, positioning, wipes, the tips for each role). The sheet still pops up on pull in raids, the Mythic+ pool and delves, and `/cs` opens it any time
 - **Bosses** — every boss in order, the ones you've killed this lockout marked. Click a boss for the Adventure Guide's tips for **your role** first, then what everyone needs to know, and the map turns to that boss's floor. The other roles' tips are one click away
 - **Quests** — your quests for this dungeon from your quest log, with their progress (click one to track it), and any quest the game offers you on the dungeon's map
 - **Loot** — what drops for **your spec**, boss by boss, with the slot and armor type. Pick the difficulty (Normal, Heroic, Mythic, Mythic+; LFR to Mythic in raids) or switch to every class. Hover an item for its tooltip, shift-click to link it, ctrl-click to try it on
 - **Keys** (this season's Mythic+ dungeons) — the time limit, your best run here this season, your rating here, and this week's affixes
 - **Entrance** — a pin on the dungeon's door (and a VoidGPS route when you have VoidGPS)
+
+## The Quest Book (retail and WoW Forever)
+
+Every quest in every zone, like an achievements window: open it with **Book** at the bottom of the quest guide, or `/vq book`.
+
+- **Zones grouped by continent**, each with how many you've done
+- **Can do now:** on retail, the quests the game is offering this character right now (the "!" on the zone maps, checked while the book is open); on WoW Forever, every quest you can still take near your level
+- **In your log, later, done:** filter by any of them, and search by quest, zone or **reward item** ("off hand sword")
+- **Click a quest** to be guided to where it starts: where any of your characters saw it offered, or where the game shows it on the map
+- Retail quest data comes from Blizzard's own game data (every quest, its zone, rewards and reputation)
+
+## The GPS search on retail
+
+On retail the GPS search learns as you play: what each vendor sells, and the name, title and spot of every NPC you talk to. Then "innkeeper", "cooking trainer" or an item's name finds them and shows the way. It starts empty and stays on your PC.
 
 ## The dungeon guide (WoW Forever)
 
