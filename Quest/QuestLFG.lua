@@ -23,7 +23,7 @@ if (select(2, ...) or {}).questOff then return end   -- VoidMap Parts.lua: the Q
 ----------------------------------------------------------------------
 local _, ns = ...
 local VQ = VoidQuest
-if not VQ.ForeverQuests then return end   -- WoW Forever only
+if not ns.Quests then return end   -- WoW Forever only
 
 local L = {}
 VQ.QuestLFG = L
@@ -48,12 +48,12 @@ local function db() VoidMapQuestDB = VoidMapQuestDB or {}; return VoidMapQuestDB
 local function title(qid)
     local t = safe(C_QuestLog.GetTitleForQuestID, qid)
     if type(t) == "string" and not secret(t) and t ~= "" then return t end
-    local r = VQ.ForeverQuests[qid]
+    local r = ns.Quests[qid]
     return r and r[1] or ("quest " .. tostring(qid))
 end
 local function zoneName(qid)
-    local r = VQ.ForeverQuests[qid]
-    return r and r[2] and VQ.ForeverNames and VQ.ForeverNames[r[2]] or nil
+    local r = ns.Quests[qid]
+    return r and r[2] and ns.QuestNames and ns.QuestNames[r[2]] or nil
 end
 -- The quest as a real chat link: anyone can click it and read the quest. Plain text before 2026-12-20 (the user: "the
 -- quest does not show properly so no one can see what it is"). The game's own link only: a made-up one is refused.
@@ -69,7 +69,7 @@ end
 -- An elite quest out in the world (QuestWorth's kind: a dungeon-zone elite like Waking Naralex
 -- counts as a dungeon quest, and those go through the LFG board).
 function L:IsElite(qid)
-    local r = qid and VQ.ForeverQuests[qid]
+    local r = qid and ns.Quests[qid]
     if not r then return false end
     if VQ.Worth and VQ.Worth.QuestKind then
         local ok, kind = pcall(VQ.Worth.QuestKind, r)

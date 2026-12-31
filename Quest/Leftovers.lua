@@ -1,4 +1,5 @@
 if (select(2, ...) or {}).questOff then return end   -- VoidMap Parts.lua: the Quest guide part is off, or the old full VoidQuest still runs it
+local mapNS = select(2, ...) or {}   -- VoidMap's namespace: its data layer (ns.Givers, ns.Chains; merge stage 4)
 ----------------------------------------------------------------------
 -- VoidQuest — leftover quest items
 -- Quest items often stay in your bags after the quest is done, and it's hard to tell
@@ -83,10 +84,10 @@ end
 -- doesn't count; 2026-11-19, the user: "the first one has to be exact"). Returns true + the reason.
 local function Never(qid)
     local row, F = nil, VQ.Forever
-    if VQ.ForeverQuests then row = VQ.ForeverQuests[qid] end
+    if mapNS.Quests then row = mapNS.Quests[qid] end
     if not row or not F or not F.Eligible then return false end
     if F:Eligible(row) then return false end
-    local rr = VQ.ForeverRules and VQ.ForeverRules[qid]
+    local rr = mapNS.Rules and mapNS.Rules[qid]
     if rr then
         for _, q in ipairs(rr.ex or {}) do
             if InLog(q) then return false end
@@ -117,7 +118,7 @@ local KEEP = {
 -- The WoW Forever quests you haven't done (and can take) that need this item, from VoidDB's quest data
 -- (ForeverItemQuests.lua), lowest level first: { q1, q2, ... } or nil.
 local function MinLevel(q)
-    local rule = VQ.ForeverRules and VQ.ForeverRules[q]
+    local rule = mapNS.Rules and mapNS.Rules[q]
     return (rule and rule.ml) or 0
 end
 local function LaterQuests(itemID)
@@ -142,7 +143,7 @@ end
 local function IndexMissing()
     -- any of the three tables (one generated file): without "given" or "repeatable" a needed item could
     -- look settled (Codex Sol 2026-11-19)
-    return VQ.ForeverQuests ~= nil and (VQ.ForeverItemQuests == nil or VQ.ForeverItemGiven == nil
+    return mapNS.Quests ~= nil and (VQ.ForeverItemQuests == nil or VQ.ForeverItemGiven == nil
         or VQ.ForeverRepeatable == nil)
 end
 
@@ -155,15 +156,15 @@ local function QuestLines(tt, q)
     local F = VQ.Forever
     local lvl = F and F.Level and F:Level(q)
     local title = QuestTitle(q)
-    tt:AddLine("  " .. title .. ((lvl and lvl > 0) and (" [" .. lvl .. "]") or ""), 1, 0.82, 0)
-    local sd = VQ.ForeverSeed and VQ.ForeverSeed[q]
+    VoidTipLines.Add(tt, "  " .. title .. ((lvl and lvl > 0) and (" [" .. lvl .. "]") or ""), 1, 0.82, 0)
+    local sd = mapNS.Givers and mapNS.Givers[q]
     if sd and sd.giver then
         local where = MapName(sd.m)
         local at = (where and sd.x and sd.y) and (" (%.1f, %.1f)"):format(sd.x * 100, sd.y * 100) or ""
-        tt:AddLine("    From " .. sd.giver .. (where and (", " .. where) or "") .. at, 0.9, 0.9, 0.9)
+        VoidTipLines.Add(tt, "    From " .. sd.giver .. (where and (", " .. where) or "") .. at, 0.9, 0.9, 0.9)
     end
     if safe(C_QuestLog.GetLogIndexForQuestID, q) then
-        tt:AddLine("    In your quest log", 0.24, 0.86, 0.52)
+        VoidTipLines.Add(tt, "    In your quest log", 0.24, 0.86, 0.52)
         return
     end
     local state, why = nil, nil
@@ -172,9 +173,9 @@ local function QuestLines(tt, q)
         local mine = UnitLevel and UnitLevel("player")
         -- "(you're N)" right after the level: the reason can go on with an earlier quest
         if mine then why = why:gsub("^(Needs level %d+)", "%1 (you're " .. mine .. ")", 1) end
-        tt:AddLine("    " .. why, 1, 0.6, 0.2, true)
+        VoidTipLines.Add(tt, "    " .. why, 1, 0.6, 0.2, true)
     elseif state ~= "never" then
-        tt:AddLine("    You can take it now", 0.24, 0.86, 0.52)
+        VoidTipLines.Add(tt, "    You can take it now", 0.24, 0.86, 0.52)
     end
 end
 
@@ -385,7 +386,7 @@ VQ.LeftoversList = function()
         elseif v.verdict == "unknown" then unknown[#unknown + 1] = v
         else keep = keep + 1 end
     end
-    local p = "|cff00c7ffVoidQuest|r "
+    local p = "|cff8fd6ffVoidQuest|r "
     if #done + #unknown == 0 then
         print(p .. ("no leftover quest items (%d quest item%s in your bags, all still needed)"):format(keep, keep == 1 and "" or "s"))
         return
@@ -402,26 +403,26 @@ if TooltipDataProcessor and Enum.TooltipDataType then
         if issecretvalue and issecretvalue(data.id) then return end
         local verdict, why = Verdict(data.id)
         if verdict == "done" then
-            tt:AddLine("VoidQuest: " .. why .. " - safe to destroy", 1, 0.42, 0.42, true)
+            VoidTipLines.Add(tt, "VoidQuest: " .. why .. " - safe to destroy", 1, 0.42, 0.42, true)
         elseif verdict == "unknown" then
-            tt:AddLine("VoidQuest: " .. why .. ". Some items are used later, so keep it if unsure.", 0.67, 0.67, 0.67, true)
+            VoidTipLines.Add(tt, "VoidQuest: " .. why .. ". Some items are used later, so keep it if unsure.", 0.67, 0.67, 0.67, true)
         elseif verdict == "keep" then
             -- What it's for and when (the user, 2026-11-16: "when we hover over an item like this it
             -- states what it is for and when, all the data they need to know"): the how-to for a
             -- hand-made chain, then each later quest with its giver, where, and whether you can take it.
             local v = cache[data.id]
             if v and (v.later or v.how) then
-                tt:AddLine("VoidQuest: keep this" .. (v.later and ", a quest you haven't done needs it" or ""), 0.24, 0.86, 0.52, true)
-                if v.how then tt:AddLine("  " .. v.how, 0.9, 0.9, 0.9, true) end
+                VoidTipLines.Add(tt, "VoidQuest: keep this" .. (v.later and ", a quest you haven't done needs it" or ""), 0.24, 0.86, 0.52, true)
+                if v.how then VoidTipLines.Add(tt, "  " .. v.how, 0.9, 0.9, 0.9, true) end
                 for i, q in ipairs(v.later or {}) do
                     if i > 3 then
-                        tt:AddLine(("  and %d more"):format(#v.later - 3), 0.6, 0.6, 0.6)
+                        VoidTipLines.Add(tt, ("  and %d more"):format(#v.later - 3), 0.6, 0.6, 0.6)
                         break
                     end
                     QuestLines(tt, q)
                 end
             else
-                tt:AddLine("VoidQuest: " .. why, 0.24, 0.86, 0.52, true)
+                VoidTipLines.Add(tt, "VoidQuest: " .. why, 0.24, 0.86, 0.52, true)
             end
         end
     end)

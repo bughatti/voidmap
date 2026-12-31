@@ -1,4 +1,5 @@
 if (select(2, ...) or {}).questOff then return end   -- VoidMap Parts.lua: the Quest guide part is off, or the old full VoidQuest still runs it
+local mapNS = select(2, ...) or {}   -- VoidMap's namespace: its data layer (ns.Quests ...; merge stage 4)
 ----------------------------------------------------------------------
 -- VoidQuest — QuestTime: how long quests really take, and which ones players give up on
 -- (WoW Forever)
@@ -27,7 +28,7 @@ if (select(2, ...) or {}).questOff then return end   -- VoidMap Parts.lua: the Q
 -- watched, g = grouped at some point, lv = quest level, pl = your level when you took it }
 ----------------------------------------------------------------------
 local VQ = VoidQuest
-if not VQ.ForeverQuests then return end   -- WoW Forever only
+if not mapNS.Quests then return end   -- WoW Forever only
 
 local T = {}
 VQ.QuestTime = T
@@ -98,7 +99,7 @@ local function scan()
 end
 
 local function accepted(qid)
-    if not (qid and VQ.ForeverQuests[qid]) then return end
+    if not (qid and mapNS.Quests[qid]) then return end
     local idx = safe(C_QuestLog.GetLogIndexForQuestID, qid)
     local info = idx and safe(C_QuestLog.GetInfo, idx)
     db()[qid] = { e = 0, f = progress(qid), s = true, g = IsInGroup() or nil, lv = info and info.level, pl = UnitLevel("player") }
@@ -120,7 +121,7 @@ function T:History(qid)
 end
 
 local function finished(qid)
-    if VQ.ForeverQuests[qid] then remember(qid) end
+    if mapNS.Quests[qid] then remember(qid) end
     local d = db()
     local rec = d[qid]
     d[qid] = nil
@@ -207,7 +208,7 @@ function T:Line(qid)
     local m, own = self:Minutes(qid)
     local parts = {}
     if m then
-        local r = VQ.ForeverQuests[qid]
+        local r = mapNS.Quests[qid]
         local xp = r and tonumber(r[4]) or 0
         local t = (m >= 60 and "an hour or more") or ("about %d min"):format(m)
         local per = xp > 0 and (" · ~%s XP/hour"):format(BreakUpLargeNumbers and BreakUpLargeNumbers(math.floor(xp * 60 / m / 50 + 0.5) * 50)

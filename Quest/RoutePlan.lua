@@ -28,7 +28,7 @@ if (select(2, ...) or {}).questOff then return end   -- VoidMap Parts.lua: the Q
 ----------------------------------------------------------------------
 local _, ns = ...   -- ns.Move (VoidMove.lua)
 local VQ = VoidQuest
-if not VQ.ForeverQuests then return end   -- WoW Forever only
+if not ns.Quests then return end   -- WoW Forever only
 
 local P = {}
 VQ.Route = P
@@ -77,6 +77,7 @@ local function busiest(refs)
     local maps = {}   -- [mapID] = { cells = { [key] = { w, sx, sy } } }
     local function add(mapID, pts, weight)
         if not (pts and pts ~= "") then return end
+        if ns.Data and ns.Data.EnemyCity and ns.Data.EnemyCity(mapID) then return end   -- (the other faction's town)
         local m = maps[mapID]
         if not m then m = { cells = {} }; maps[mapID] = m end
         for i = 1, #pts - 5, 6 do
@@ -150,8 +151,9 @@ local function objectiveSpots(qid)
     -- an object you use first, before the target shows up (ForeverSteps: the Ruined Lifeboat before Negolash;
     -- the user, 2026-11-20: "takes somebody to the boat first and then pop up the boss"). It's the first stop
     -- until an objective is done; a target spawning near it joins that stop, so the pin sits on the object.
+    -- (done = its little quest handed in within 20 min: VoidMap's data layer, Data/Lookup.lua StepDone, 12-28)
     local st = VQ.ForeverSteps and VQ.ForeverSteps[qid]
-    if st then
+    if st and not (ns.Data and ns.Data.StepDone and ns.Data.StepDone(qid)) then
         local anyDone = false
         for _, o in ipairs(objs) do if o.finished then anyDone = true end end
         local m, s = next(st.spots or {})
@@ -223,7 +225,7 @@ local function npcSpot(name)
     local at = VoidGPS and VoidGPS.FindNPC and safe(VoidGPS.FindNPC, VoidGPS, name)
     local spot = at and at.map and { map = at.map, x = at.x, y = at.y } or nil
     if not spot and VQ.Starts then
-        for q in pairs(VQ.ForeverQuests) do
+        for q in pairs(ns.Quests) do
             if VQ.Starts:Giver(q) == name then
                 local s = VQ.Starts:Get(q)
                 if s and s.m and s.x and s.x > 0 then spot = { map = s.m, x = s.x, y = s.y }; break end
@@ -345,9 +347,9 @@ end
 -- confirmed chain links (Chains.lua, VoidDB + learned live).
 local rulesNext, rulesFrom
 local function followersOf(x)
-    if not rulesNext or rulesFrom ~= VQ.ForeverRules then   -- built once per rule table
-        rulesNext, rulesFrom = {}, VQ.ForeverRules
-        for y, rr in pairs(VQ.ForeverRules or {}) do
+    if not rulesNext or rulesFrom ~= ns.Rules then   -- built once per rule table
+        rulesNext, rulesFrom = {}, ns.Rules
+        for y, rr in pairs(ns.Rules or {}) do
             for _, lst in ipairs({ rr.pa or {}, rr.py or {} }) do
                 for _, a in ipairs(lst) do
                     rulesNext[a] = rulesNext[a] or {}
@@ -418,7 +420,7 @@ function P:Build()
     for i = 1, (safe(C_QuestLog.GetNumQuestLogEntries) or 0) do
         local info = safe(C_QuestLog.GetInfo, i)
         local qid = info and not info.isHeader and info.questID
-        local r = qid and VQ.ForeverQuests[qid]
+        local r = qid and ns.Quests[qid]
         if r and quests < MAX_QUESTS then
             local title = info.title or r[1]
             local flags = r[6] or ""
@@ -464,7 +466,7 @@ function P:Build()
         local hereZone = zoneOf(hereMap)
         local found = {}
         local function leftOut(r, why) skipped.here[#skipped.here + 1] = ("%s (%s)"):format(r[1], why) end
-        for qid, r in pairs(VQ.ForeverQuests) do
+        for qid, r in pairs(ns.Quests) do
             step()
             if not inLog[qid] then
                 local sp = safe(F.Spot, F, qid)
@@ -649,7 +651,7 @@ function P:Build()
             local nextFrontier = {}
             for _, x in ipairs(frontier) do
                 for _, y in ipairs(followersOf(x.qid)) do
-                    local r = VQ.ForeverQuests[y]
+                    local r = ns.Quests[y]
                     if r and follows < FOLLOW_MAX and not planned[y] and not (r[6] or ""):find("[DREPdwr]")
                         and not safe(C_QuestLog.IsQuestFlaggedCompleted, y) and not safe(C_QuestLog.GetLogIndexForQuestID, y) then
                         F.assumeDone = turned
@@ -668,7 +670,7 @@ function P:Build()
                             q.minXP = minXPFor(q.lvl)
                             -- needs ALL of several earlier quests (rules pa): after every one the plan turns in
                             -- (Codex 11-12: only the one it was found from was waited for)
-                            local rr = VQ.ForeverRules and VQ.ForeverRules[y]
+                            local rr = ns.Rules and ns.Rules[y]
                             q.afterAll = {}
                             q.needs = { [x.qid] = true }   -- every quest it waits for: drop it if any is abandoned
                             for _, a in ipairs(rr and rr.pa or {}) do
@@ -853,9 +855,9 @@ local function go(st)
         if C_QuestLog.AddQuestWatch then pcall(C_QuestLog.AddQuestWatch, st.q.qid) end
         pcall(C_SuperTrack.SetSuperTrackedQuestID, st.q.qid)
     end
-    if VoidGPS and VoidGPS.RouteTo then
-        VoidGPS:RouteTo({ name = st.kind == "turnin" and (st.who or st.q.title) or st.q.title,
-            sub = (st.kind == "turnin" and ("turn in " .. st.q.title)) or (st.kind == "explore" and "discover") or "quest", map = st.map, x = st.x, y = st.y })
+    if st.map and st.x then   -- (VoidMap's one arrow owner: the GPS route when the GPS part runs, else the pin)
+        ns.Way:Go({ name = st.kind == "turnin" and (st.who or st.q.title) or st.q.title,
+            sub = (st.kind == "turnin" and ("turn in " .. st.q.title)) or (st.kind == "explore" and "discover") or "quest", map = st.map, x = st.x, y = st.y }, { owner = "plan", gps = "prefer" })
     end
 end
 
@@ -967,7 +969,7 @@ local function build()
     W:SetClampedToScreen(true)
     tinsert(UISpecialFrames, "VoidQuestRouteFrame")
     local title = W:CreateFontString(nil, "OVERLAY"); VQ:SetFont(title, 13, "OUTLINE")
-    title:SetPoint("TOPLEFT", 10, -8); title:SetText("|cff00c7ffVoidQuest|r Route: the best order for your quests")
+    title:SetPoint("TOPLEFT", 10, -8); title:SetText("|cff8fd6ffVoidQuest|r Route: the best order for your quests")
     local close = CreateFrame("Button", nil, W, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", 2, 2)
     W.summary = W:CreateFontString(nil, "OVERLAY"); VQ:SetFont(W.summary, 11)
@@ -1054,7 +1056,7 @@ local function dropSteps(plan, keep)
 end
 -- a quest the plan doesn't have: each of its stops where it adds the least travel, after the one before it
 local function insertNew(plan, qid)
-    local r = VQ.ForeverQuests and VQ.ForeverQuests[qid]
+    local r = ns.Quests and ns.Quests[qid]
     if not r or (r[6] or ""):find("[DREP]") then return false end
     local tin, who, guessed = turninSpot(qid)
     local done = safe(C_QuestLog.IsComplete, qid)

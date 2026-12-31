@@ -127,11 +127,9 @@ local function wayThere(spot)
     for _, e in ipairs(spot.list) do names[#names + 1] = e.name end
     local target = { name = names[1], sub = (#names > 1 and (#names .. " instances") or "entrance"),
         map = spot.map, x = spot.mx, y = spot.my }
-    if VoidGPS and VoidGPS.RouteTo and VoidGPS:RouteTo(target) then return end
-    if C_Map.SetUserWaypoint and UiMapPoint and C_Map.CanSetUserWaypointOnMap and C_Map.CanSetUserWaypointOnMap(spot.map) then
-        C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(spot.map, spot.mx, spot.my))
-        if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then C_SuperTrack.SetSuperTrackedUserWaypoint(true) end
-    end
+    -- VoidMap's one arrow owner (Way.lua, 12-26): a GPS route when the GPS part runs, else the map pin
+    local ok, why = ns.Way:Go(target, { owner = "dungeon", gps = "prefer" })
+    if not ok then J:Print(target.name .. ": " .. (why or "can't pin there")) end
 end
 
 local function pickMenu(owner, spot)
@@ -302,6 +300,8 @@ end)
 -- few positions; when you WALK into one of those (you were moving a moment before, no summon, no
 -- flight, not a login or reload), the spot just outside is its entrance:
 --   VoidMapDungeonDB.entranceSpots[name] = { map, x, y, t }   your own; shown at once
+-- (VoidMap's one learned-entrance store since 12-28: the quest guide notes its world-change spots here too, by = "quest";
+-- those are read like your own but never handed to other players)
 -- and it goes to other Void players 10 minutes later (kind "e": piece = name, key = uiMap, value =
 -- the 1% map cell "x:y"), used by them once 2 different players handed the same over.
 -- Learned entrances join ns.Entrances (e.learned = "own" | n players), so the map icon, the way
@@ -474,7 +474,8 @@ ev:SetScript("OnEvent", function(_, event, isLogin, isReload)
             local net = swarm()
             if not (net and net.Report) then return end
             for name, s in pairs(db()) do
-                local cell = unknownByName(name) and s.map and s.x and s.y and cellOf(s.x, s.y)
+                -- (only your own walk-ins: a spot the quest guide noted, by = "quest", is a looser rule and stays yours)
+                local cell = not s.by and unknownByName(name) and s.map and s.x and s.y and cellOf(s.x, s.y)
                 if cell then pcall(net.Report, net, SW, name, tostring(s.map), cell, 600) end
             end
         end)

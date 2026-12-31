@@ -1,4 +1,5 @@
 if (select(2, ...) or {}).questOff then return end   -- VoidMap Parts.lua: the Quest guide part is off, or the old full VoidQuest still runs it
+local mapNS = select(2, ...) or {}   -- VoidMap's namespace: its data layer (ns.Givers, ns.Chains; merge stage 4)
 ----------------------------------------------------------------------
 -- VoidQuest — ForeverShare: share quest-giver spots with other players (WoW Forever)
 --
@@ -48,7 +49,7 @@ local VQ = VoidQuest
 local _, VQNS = ...   -- VoidQuest's own namespace: its copies of WhisperNet and VoidNet (2026-11-17)
 -- "n123" -> 123; nil for an object ("o456") or a spot ("e2932")
 local function npcOf(key) local s = type(key) == "string" and key:match("^n(%d+)$") return s and tonumber(s) or nil end
-if not VQ.ForeverQuests then return end   -- WoW Forever only (retail has Blizzard's own pins)
+if not mapNS.Quests then return end   -- WoW Forever only (retail has Blizzard's own pins)
 
 local Share = VQ:NewModule("ForeverShare")
 VQ.Share = Share
@@ -235,6 +236,9 @@ end
 
 local function shareable(s, q)
     if not (s and s.m and s.x and s.y and s.x > 0 and s.x < 1 and s.y > 0 and s.y < 1) then return false end
+    -- an item starts it (12-26, Burning Shadows): a saved "object" spot is where someone opened the item, never sent
+    local D = mapNS.Data
+    if q and D and D.ItemStart and D.ItemStart(q) then return false end
     if s.how == "npc" then return s.id and s.npc and true or false end
     return s.how == "object" and startName(q, s) ~= nil
 end
@@ -246,7 +250,7 @@ end
 -- goes out, and 2+ players make it our own data at the next release (the user, 2026-11-18: "as soon as a
 -- player validates something we got somewhere else we now own that data via crowdsourcing").
 local function seedHas(q, s)
-    local d = q and VQ.ForeverSeed and VQ.ForeverSeed[q]
+    local d = q and mapNS.Givers and mapNS.Givers[q]
     if not (d and d.m and d.x and d.y) or d.m ~= s.m then return false end
     if d.ext then return false end
     -- same NPC too: a different giver at the same spot is a correction worth sending (Codex review)
@@ -725,7 +729,7 @@ local function takeEntries(mapID, body, sender, hashIn, fromSwarm, tag)
         local qs, ids, xs, ys, name = entry:match("^(%d%d?%d?%d?%d?%d?),(%d%d?%d?%d?%d?%d?%d?),(%d%d?%d?%d?),(%d%d?%d?%d?),(.+)$")
         local qid, npcID = tonumber(qs), tonumber(ids)
         name = cleanName(name)
-        if qid and npcID and npcID >= 0 and name and VQ.ForeverQuests[qid] then   -- 0: starts from an object
+        if qid and npcID and npcID >= 0 and name and mapNS.Quests[qid] then   -- 0: starts from an object
             local x, y = tonumber(xs) / 10000, tonumber(ys) / 10000
             if x > 0 and x < 1 and y > 0 and y < 1 then
                 -- your own find for this quest already wins; don't collect votes on it
@@ -935,7 +939,7 @@ local function takeMobs(mapID, body, sender, hashIn, fromSwarm)
         local ns, xs, ys, qs = entry:match("^(%d%d?%d?%d?%d?%d?%d?),(%d%d?%d?),(%d%d?%d?),(%d%d?%d?%d?%d?%d?)$")
         local npc, x, y, q = tonumber(ns), tonumber(xs), tonumber(ys), tonumber(qs)
         if npc and npc > 0 and x and y and x > 0 and y > 0 and x < 1000 and y < 1000 then
-            if q == 0 or not VQ.ForeverQuests[q] then q = nil end
+            if q == 0 or not mapNS.Quests[q] then q = nil end
             if not fromSwarm and swFeed then
                 swFeed("s", mapID, ("%d/%d/%d"):format(npc, math.floor(x / 100), math.floor(y / 100)), ("%d,%d,%d"):format(x, y, q or 0), hash)
             end
@@ -1062,7 +1066,7 @@ function Share:BackfillMobs()
     if VoidMapQuestDB.mobBackfilled then return end
     local ownPass = VoidMapQuestDB.mobOwnPass
     local byTitle, dup = {}, {}
-    for q, r in pairs(VQ.ForeverQuests) do
+    for q, r in pairs(mapNS.Quests) do
         local t = type(r) == "table" and r[1]
         if t then
             if byTitle[t] then dup[t] = true else byTitle[t] = q end
@@ -1169,7 +1173,7 @@ end
 
 -- the shipped value, in the same form, to compare with
 local function shippedFact(qid, field)
-    local r = VQ.ForeverQuests[qid]
+    local r = mapNS.Quests[qid]
     if not r or (field ~= "i" and field ~= "p") then return nil end
     local out = {}
     if field == "i" then
@@ -1229,7 +1233,7 @@ end
 
 -- Note one of your own observations; shared only when it differs from the shipped data.
 local function noteFact(qid, field, value)
-    if not (qid and VQ.ForeverQuests[qid] and value and value ~= "") then return end
+    if not (qid and mapNS.Quests[qid] and value and value ~= "") then return end
     local f = facts()
     local e = f.own[qid]
     if value == shippedFact(qid, field) then
@@ -1304,11 +1308,11 @@ local function repLine(msg)
     if not (name and amt) then return end
     if not factionID then
         factionID = {}
-        for id, n in pairs(VQ.ForeverFactions or {}) do factionID[n] = id end
+        for id, n in pairs(mapNS.QuestFactions or {}) do factionID[n] = id end
     end
     local fid = factionID[name]
     if not fid then return end
-    local r = VQ.ForeverQuests[turnIn.qid]
+    local r = mapNS.Quests[turnIn.qid]
     local shipped = r and r[12] or ""
     if shipped:find("%d") and not ("," .. shipped):find("," .. fid .. ":", 1, true) then return end
     turnIn.got[fid] = tonumber(amt)
@@ -1328,7 +1332,7 @@ end
 -- one player backs.
 local function takeFact(qid, body, sender, hashIn, fromSwarm)
     local field, value = body:match("^([ipewmx])=([%d%.]+)$")
-    if not field or #value > 120 or not VQ.ForeverQuests[qid] then tally("dropped", "fact"); return end
+    if not field or #value > 120 or not mapNS.Quests[qid] then tally("dropped", "fact"); return end
     if ((field == "e" or field == "x") and value ~= "1") or (field == "w" and not WAIT_BUCKETS[value])
         or (field == "m" and not TIME_BUCKETS[value]) then tally("dropped", "fact"); return end
     local n = 0
@@ -1574,7 +1578,7 @@ function Share:BackfillGivers()
         return n
     end
     for q, s in pairs(VoidMapQuestDB.starts) do
-        local d = type(q) == "number" and VQ.ForeverSeed and VQ.ForeverSeed[q]
+        local d = type(q) == "number" and mapNS.Givers and mapNS.Givers[q]
         if d and d.ext and type(s) == "table" and shareable(s, q) and not s.sent and not pending[q] then
             s.ownSend = true
             pending[q] = GetTime() + 60 + math.random() * 600
@@ -1693,7 +1697,7 @@ function Share:SwarmBridge(net)
             local m, q = tonumber(piece), tonumber(key)
             local n, x, y, name = value:match("^(%d+),(%d+),(%d+),(.+)$")
             x, y = tonumber(x), tonumber(y)
-            return m and validMap(m) and q and VQ.ForeverQuests[q] and n and tonumber(n) >= 0 and x and y   -- 0: an object
+            return m and validMap(m) and q and mapNS.Quests[q] and n and tonumber(n) >= 0 and x and y   -- 0: an object
                 and x > 0 and x < 10000 and y > 0 and y < 10000 and cleanName(name) == name
         end,
         onTake = function(piece, key, _, holder, orig)
@@ -1722,7 +1726,7 @@ function Share:SwarmBridge(net)
         valid = function(piece, key, value)
             local q, field = key:match("^(%d+)/([ipewmx])$")
             q = tonumber(q)
-            return q and VQ.ForeverQuests[q] and tostring(q % 64) == piece and value:match("^[%d%.]+$") ~= nil and #value <= 60
+            return q and mapNS.Quests[q] and tostring(q % 64) == piece and value:match("^[%d%.]+$") ~= nil and #value <= 60
         end,
         onTake = function(_, key, value, holder)
             if feeding then return end

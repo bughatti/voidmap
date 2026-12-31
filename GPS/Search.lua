@@ -26,7 +26,7 @@ local S = {}
 ns.Search = S
 G.SearchModule = S   -- (for /run timing checks: debugprofilestop around VoidGPS.SearchModule:Find(q))
 
-local A = { 0, 0.78, 1 }
+local A = { 0.56, 0.84, 1 }
 local FONT = "Fonts\\FRIZQT__.TTF"
 local MAX = 8
 
@@ -76,11 +76,23 @@ local zoneMaps = {}   -- Azeroth's zone maps (buildIndex): where the game's raid
 -- None of them: the raid is still listed and says its entrance isn't known yet (never a made-up spot).
 -- also = other things people type (lower case).
 ----------------------------------------------------------------------
+-- who gives a quest and where: VoidMap's one giver store (Data/Givers.lua via ns.Data.Giver, merge stage 4, 12-26;
+-- the reward list used to carry its own copy) -> name, uiMap, x, y (0-1) | nil
+local function giverOf(qid)
+    -- an item starts it (12-26, Burning Shadows): go to the NPC that drops it / the object it's in, named as such
+    local it = ns.Data and ns.Data.ItemStart and ns.Data.ItemStart(qid)
+    if it then
+        if it.m then return ns.Data.ItemStartText(qid), it.m, it.x, it.y end
+        return nil
+    end
+    local g = ns.Data and ns.Data.Giver and ns.Data.Giver(qid)
+    if g and g.giver and g.giver ~= "" and g.m and g.x and g.y then return g.giver, g.m, g.x, g.y end
+end
+
 local FOREVER = (select(4, GetBuildInfo()) or 0) < 100000
 local RAIDS = {
-    -- Dustwallow Marsh 52.6, 76.8 (VoidDB instances["onyxias-lair"].entrance = { area 15, 52.6, 76.8 })
-    { name = "Onyxia's Lair", also = { "ony", "onyxia", "onyxias lair", "onyxia lair" }, guide = { "Onyxia's Lair" },
-      at = { { 1445, 0.5260, 0.7680 } } },
+    -- (its spot comes from VoidMap's one dungeon list, Data/Entrances.lua: the hand copy here went, 12-26)
+    { name = "Onyxia's Lair", also = { "ony", "onyxia", "onyxias lair", "onyxia lair" }, guide = { "Onyxia's Lair" } },
     -- no entrance in any data we have (VoidDB lists "Mount Hyjal" / "Barrow Deeps" with no spot; the game tables
     -- we have are from before they opened): the game's pins or VoidMap's walk-ins only
     { name = "Hyjal Summit", also = { "hyjal", "hyjal raid" }, guide = { "Hyjal Summit", "Mount Hyjal" } },
@@ -132,24 +144,50 @@ local function buildIndex()
         index[#index + 1] = { kind = "node", name = name, sub = k .. " · nearest spot",
             lname = name:lower(), lsub = k:lower() }
     end
-    -- quest rewards (Rewards.lua, WoW Forever): an item routes to the giver of the quest that gives
+    -- quest rewards (WoW Forever; VoidMap's data layer builds the list from the one quest file, ns.Data.RewardRows): an item routes to the giver of the quest that gives
     -- it (the user, 2026-11-13: "Sword of Omen is a sword from sm and i cant find it")
-    for _, r in ipairs(ns.QREWARDS or {}) do
+    for _, r in ipairs(ns.Data and ns.Data.RewardRows and ns.Data.RewardRows() or {}) do
         local side = r[6]
-        if side == "" or fac == "" or side == fac then
+        local who, gm, gx, gy = giverOf(r[4])
+        if who and (side == "" or fac == "" or side == fac) then
             local sub = "Quest reward · " .. r[3] .. (r[5] > 0 and (" (" .. r[5] .. "+)") or "")
-                .. (r[11] == 1 and " · pick one" or "") .. " · from " .. r[7]
-            index[#index + 1] = { kind = "reward", name = r[1], sub = sub, map = r[8], x = r[9] / 10000, y = r[10] / 10000,
-                npc = true, item = r[2], giver = r[7], quest = r[3], rqid = r[4], lname = r[1]:lower(), lsub = "quest reward" }
+                .. (r[7] == 1 and " · pick one" or "") .. " · from " .. who
+            index[#index + 1] = { kind = "reward", name = r[1], sub = sub, map = gm, x = gx, y = gy,
+                npc = true, item = r[2], giver = who, quest = r[3], rqid = r[4], lname = r[1]:lower(), lsub = "quest reward" }
+        end
+    end
+    -- quests an ITEM starts (12-26, the user at Burning Shadows: "We don't even have Gazz'uz when I look them up on the
+    -- GPS"): the NPC that drops the item / the object it's in, and the item itself, both routed to that spot. Only quests
+    -- for your side ("X" = not a real quest).
+    do
+        local D, seen = ns.Data, {}
+        for qid, r in pairs(ns.Givers or {}) do
+            local it = r.gk == "i" and D and D.ItemStart and D.ItemStart(qid)
+            local q = it and it.m and it.from and it.from ~= "" and ns.Quests and ns.Quests[qid]
+            local side = q and (q[3] ~= "" and q[3] or (ns.Faction and ns.Faction[qid]) or "")
+            if q and side ~= "X" and (fac == "" or side == "" or side == fac) then
+                local obj = it.src == "o"
+                local key = it.from .. "|" .. it.m
+                if not seen[key] then
+                    seen[key] = true
+                    index[#index + 1] = { kind = obj and "obj" or "npc", name = it.from, map = it.m, x = it.x, y = it.y, npc = not obj,
+                        sub = (obj and "Holds " or "Drops ") .. (it.name or "an item") .. " · starts " .. q[1],
+                        lname = it.from:lower(), lsub = "quest item" }
+                end
+                if it.name and not seen[it.name] then
+                    seen[it.name] = true
+                    index[#index + 1] = { kind = "npc", name = it.name, map = it.m, x = it.x, y = it.y, npc = not obj,
+                        sub = "Starts the quest " .. q[1] .. " · " .. (D.ItemFrom(it.src, it.from) or ""),
+                        lname = it.name:lower(), lsub = "quest item" }
+                end
+            end
         end
     end
     -- what dungeon and raid bosses drop (VoidMap's dungeon guide): greens and better, and recipes. The user, 2026-12-19:
     -- someone names a sword you've never heard of: look it up, see who drops it
     local vd = rawget(_G, "VoidDungeon")
-    -- raids WoW Forever hasn't opened yet: still worth looking up, but say so (VoidQuest's QuestBook has the same list)
-    local CLOSED = (select(4, GetBuildInfo()) or 0) < 100000 and { ["Molten Core"] = true, ["Blackwing Lair"] = true, ["Zul'Gurub"] = true,
-        ["Ahn'Qiraj"] = true, ["Ruins of Ahn'Qiraj"] = true, ["Temple of Ahn'Qiraj"] = true, ["Naxxramas"] = true } or {}
-    local function closed(b) return CLOSED[((b.dungeon or ""):gsub("^The ", ""))] and true or false end
+    -- raids WoW Forever hasn't opened yet: still worth looking up, but say so (VoidMap's one list, ns.Data.IsClosed)
+    local function closed(b) return ns.Data and ns.Data.IsClosed(b.dungeon) or false end
     if vd and vd.DropIndex and vd.LootInfo then
         local got, drops = pcall(vd.DropIndex, vd)
         for item, list in pairs(got and type(drops) == "table" and drops or {}) do
@@ -170,9 +208,9 @@ local function buildIndex()
     -- with the quest (the user, 2026-11-18: "if i dont have a quest and i look it up, it make sense to send
     -- me to the quest giver, not where the quest is"): questTarget() below, worked out when you search.
     local vq = rawget(_G, "VoidQuest")
-    if vq and vq.ForeverQuests then
-        local side = vq.ForeverFaction or {}
-        for qid, r in pairs(vq.ForeverQuests) do
+    if vq and ns.Quests then
+        local side = ns.Faction or {}   -- (VoidMap's data layer)
+        for qid, r in pairs(ns.Quests) do
             local title = type(r) == "table" and r[1]
             local f = side[qid]
             if type(title) == "string" and title ~= "" and f ~= "X" and (not f or fac == "" or f == fac) then
@@ -190,7 +228,7 @@ local function buildIndex()
             byName[e.lname] = byName[e.lname] or {}
             table.insert(byName[e.lname], e)
         end
-        local rules = vq.ForeverRules or {}
+        local rules = ns.Rules or {}   -- (VoidMap's data layer)
         for _, group in pairs(byName) do
             if #group > 1 then
                 local inGroup = {}
@@ -329,7 +367,7 @@ local function pointsOf(vq, key)
     local pts = ptCache[key]
     if pts then return pts end
     pts = {}
-    for map, s in pairs(vq.ForeverSpawns and vq.ForeverSpawns[key] or {}) do
+    for map, s in pairs(ns.Spawns and ns.Spawns[key] or {}) do
         for i = 1, #s - 5, 6 do
             local x, y = tonumber(s:sub(i, i + 2)), tonumber(s:sub(i + 3, i + 5))
             if x and y then
@@ -356,7 +394,7 @@ local function finishedFor(qid)
 end
 
 local function nearestObjective(vq, qid)
-    local refs = vq.ForeverMobs and vq.ForeverMobs[qid]
+    local refs = ns.Targets and ns.Targets[qid]
     if not refs then return nil end
     local cont, px, py = Geo.Player()
     local done = finishedFor(qid)
@@ -371,7 +409,7 @@ local function nearestObjective(vq, qid)
         for _, ref in ipairs(refs) do
             local kind, key = ref[1], ref[2]
             local dropper = kind == "d" or kind == "r"
-            local name = vq.ForeverMobNames and vq.ForeverMobNames[key] or nil
+            local name = ns.MobNames and ns.MobNames[key] or nil
             if (pass == 1) ~= dropper and not finished(name) then
                 for _, p in ipairs(pointsOf(vq, key)) do
                     -- this continent first by distance; another continent after any here
@@ -392,12 +430,8 @@ end
 -- user, 2026-11-20: "I'd like it to where it takes somebody to the boat first and then pop up the boss". The
 -- step counts as done once you hand in the object's little quest (QUEST_TURNED_IN, kept 20 min: the boss
 -- despawns, and then it's the boat again) or once an objective is finished.
-local STEP_FRESH = 20 * 60
-local function stepKey(qid) return tostring(UnitGUID("player") or "?") .. ":" .. qid end
-local function stepDone(qid)
-    local t = VoidMapGPSDB and VoidMapGPSDB.stepDone and VoidMapGPSDB.stepDone[stepKey(qid)]
-    return t and time() - t < STEP_FRESH or false
-end
+-- (the record: VoidMap's data layer, Data/Lookup.lua StepDone / NoteStep, so the quest guide's route plan knows too)
+local function stepDone(qid) return ns.Data and ns.Data.StepDone and ns.Data.StepDone(qid) or false end
 local function firstStep(vq, qid)
     local s = vq.ForeverSteps and vq.ForeverSteps[qid]
     if not s or stepDone(qid) or #finishedFor(qid) > 0 then return nil end
@@ -463,7 +497,7 @@ local function lineStep(qid)
         or safeCall(C_QuestLog and C_QuestLog.GetLogIndexForQuestID, qid) then return nil end
     local q = safeCall(F.FirstStep, F, qid)
     if type(q) ~= "number" or q == qid then return nil end
-    return q, vq.ForeverQuests and vq.ForeverQuests[q] and vq.ForeverQuests[q][1] or "an earlier quest"
+    return q, ns.Quests and ns.Quests[q] and ns.Quests[q][1] or "an earlier quest"
 end
 
 -- { step, name, sub, map, x, y, npc } or { step = "done" } or nil (VoidQuest not loaded / no data)
@@ -496,7 +530,7 @@ function questTarget(qid)
             -- The Talisman of Kazdor (in Zul'Farrak): "i dont really see any real data about it other than what it says"
             local vd = rawget(_G, "VoidDungeon")
             local dn = vd and vd.DungeonOfQuest and safeCall(vd.DungeonOfQuest, vd, qid)
-            local at = dn and vd.EntranceOf and safeCall(vd.EntranceOf, vd, dn)
+            local at = dn and ns.Data and safeCall(ns.Data.EntranceOf, dn)   -- (VoidMap's data layer)
             if type(at) == "table" and at[1] then
                 local cont, px, py = Geo.Player()
                 local best, bestD
@@ -534,10 +568,14 @@ function questTarget(qid)
                  sub = "Quest · an earlier part first: " .. title1 .. " · " .. (t1.sub or ""):gsub("^Quest · ", "") }
     end
     if s and s.m and s.x and s.y then
-        local how = (inLog and "Quest · in your log, from " or "Quest · take it from ") .. (giver or "its giver")
+        -- an item starts it (12-26, Burning Shadows): the spot is the NPC that drops it / the object it's in
+        local item = s.how == "item"
+        local how = item and ("Quest · " .. (inLog and "in your log · " or "") .. "starts from an item: " .. (giver or "?"))
+            or ((inLog and "Quest · in your log, from " or "Quest · take it from ") .. (giver or "its giver"))
         if state == "later" and why then how = "Quest · not yet: " .. why .. " · from " .. (giver or "its giver")
         elseif state == "never" and why then how = "Quest · not for you: " .. why end
-        return { step = "pick up", name = giver or "quest giver", map = s.m, x = s.x, y = s.y, npc = s.how ~= "object",
+        return { step = item and "get the item" or "pick up", name = item and s.from or giver or "quest giver", map = s.m, x = s.x, y = s.y,
+                 npc = (item and s.src ~= "o") or (not item and s.how ~= "object"),
                  never = state == "never" or nil, later = state == "later" and why or nil,
                  sub = how .. " · " .. Geo.MapName(s.m) }
     end
@@ -549,12 +587,12 @@ end
 local questsOf   -- [lower name] = { qid, ... }
 local function questNote(name)
     local vq = rawget(_G, "VoidQuest")
-    if not (vq and vq.ForeverMobs and vq.ForeverMobNames and name) then return nil end
+    if not (ns.Targets and ns.MobNames and name) then return nil end   -- (data layer: works with the quest guide off, 12-28)
     if not questsOf then
         questsOf = {}
-        for qid, refs in pairs(vq.ForeverMobs) do
+        for qid, refs in pairs(ns.Targets) do
             for _, ref in ipairs(refs) do
-                local n = vq.ForeverMobNames[ref[2]]
+                local n = ns.MobNames[ref[2]]
                 if n then
                     local l = n:lower()
                     questsOf[l] = questsOf[l] or {}
@@ -565,7 +603,7 @@ local function questNote(name)
     end
     local fallback
     for _, qid in ipairs(questsOf[name:lower()] or {}) do
-        local r = vq.ForeverQuests and vq.ForeverQuests[qid]
+        local r = ns.Quests and ns.Quests[qid]
         local title = r and r[1]
         if title and not safeCall(C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted, qid) then
             if safeCall(C_QuestLog and C_QuestLog.GetLogIndexForQuestID, qid) then
@@ -629,11 +667,12 @@ local function raidDoors(r)
     for _, n in ipairs(r.guide or {}) do got = got or d[norm(n)] end
     if got then return got, "game" end
     if r.at then return r.at, "data" end
-    local vd = rawget(_G, "VoidDungeon")
-    if vd and vd.EntranceOf then
+    -- VoidMap's one dungeon list (Data/Entrances.lua via ns.Data, 12-26): shipped spots, plus the ones learned by
+    -- walking in, which the dungeon guide marks e.learned
+    if ns.Data and ns.Data.EntranceOf then
         for _, n in ipairs(r.guide or {}) do
-            local at = safeCall(vd.EntranceOf, vd, n)
-            if type(at) == "table" and type(at[1]) == "table" and at[1][1] then return at, "learned" end
+            local ok, at, learned = pcall(ns.Data.EntranceOf, n)
+            if ok and type(at) == "table" and type(at[1]) == "table" and at[1][1] then return at, learned and "learned" or "data" end
         end
     end
 end
@@ -863,7 +902,9 @@ function S:Find(q)
                         sc = sc - 20
                     end
                 end
-                if sc > 0 then hits[#hits + 1] = { e = e, s = sc } end
+                -- (12-27) just under an item of the same name: "soothing spices" is the spice you buy before it's the
+                -- Dustwallow quest (the item scores 1000 - 1; the quest stays listed right under it)
+                if sc > 0 then hits[#hits + 1] = { e = e, s = sc - 2 } end
             end
         end
         -- items vendors sell: the alias AND what you typed ("thread" -> Coarse Thread first, Fine
@@ -1291,13 +1332,22 @@ local function buildWindow()
             VoidMapGPSDB[docked() and "searchPos" or "searchPopPos"] = { point, rel, math.floor(x + 0.5), math.floor(y + 0.5) }
         end
     end)
+    -- Ctrl + Alt + mouse wheel resizes it (12-27): the spot (docked or popped out) saved again its own way
+    if ns.MoveSize then
+        ns.MoveSize(window, { db = function() return VoidMapGPSDB end, key = "search", onSized = function(self)
+            local point, _, rel, x, y = self:GetPoint(1)
+            if point and VoidMapGPSDB then
+                VoidMapGPSDB[docked() and "searchPos" or "searchPopPos"] = { point, rel, math.floor(x + 0.5), math.floor(y + 0.5) }
+            end
+        end })
+    end
     local bg = window:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints()
     bg:SetColorTexture(0.05, 0.05, 0.07, 0.95)
     local t = window:CreateFontString(nil, "OVERLAY")
     t:SetFont(FONT, 11, "OUTLINE")
     t:SetPoint("LEFT", 8, 0)
-    t:SetText("|cff00c7ffGPS|r")
+    t:SetText("|cff8fd6ffGPS|r")
     -- x: docked, it turns the docked box off; else it just closes the popup
     local x = CreateFrame("Button", nil, window)
     x:SetSize(16, 16)
@@ -1397,22 +1447,18 @@ stepEv:RegisterEvent("QUEST_TURNED_IN")
 stepEv:SetScript("OnEvent", function(_, _, questID)
     local vq = rawget(_G, "VoidQuest")
     local steps = vq and vq.ForeverSteps
-    if not (steps and questID and VoidMapGPSDB) then return end
-    for parent, s in pairs(steps) do
-        if s.child == questID and safeCall(C_QuestLog and C_QuestLog.GetLogIndexForQuestID, parent) then
-            local db = VoidMapGPSDB.stepDone or {}
-            VoidMapGPSDB.stepDone = db
-            for k, t in pairs(db) do if time() - t >= STEP_FRESH then db[k] = nil end end
-            db[stepKey(parent)] = time()
-            local a = ns.Guide and ns.Guide:Active()
-            if a and a.target and a.target.stepOf == parent then
-                local t = questTarget(parent)
-                if t and t.map then
-                    local qname = a.target.qname or "quest"
-                    ns.Guide:Start({ name = t.name or qname, sub = qname .. " · " .. (t.step or "quest"), map = t.map, x = t.x, y = t.y,
-                                     npc = t.npc, qname = qname, goal = a.target.goal })
-                    G:Print(("%s done: now %s."):format(s.name, t.name or "the objective"))
-                end
+    -- noted in VoidMap's data layer (Data/Lookup.lua; it listens itself only while the GPS part is off)
+    local parent = ns.Data and ns.Data.NoteStep and safeCall(ns.Data.NoteStep, questID)
+    local s = parent and steps and steps[parent]
+    if s then
+        local a = ns.Guide and ns.Guide:Active()
+        if a and a.target and a.target.stepOf == parent then
+            local t = questTarget(parent)
+            if t and t.map then
+                local qname = a.target.qname or "quest"
+                ns.Guide:Start({ name = t.name or qname, sub = qname .. " · " .. (t.step or "quest"), map = t.map, x = t.x, y = t.y,
+                                 npc = t.npc, qname = qname, goal = a.target.goal })
+                G:Print(("%s done: now %s."):format(s.name, t.name or "the objective"))
             end
         end
     end
@@ -1444,7 +1490,7 @@ local function goal()
 end
 local function titleOf(q)
     local vq = rawget(_G, "VoidQuest")
-    local r = vq and vq.ForeverQuests and vq.ForeverQuests[q]
+    local r = vq and ns.Quests and ns.Quests[q]
     return r and r[1] or "the next quest"
 end
 -- one step, whatever the distance: the part you're on, what to do, and how many of its objectives are finished
@@ -1594,6 +1640,33 @@ local function nearestOf(at)
     return best
 end
 
+-- a dropper's spots on its map, { {map, x, y}, ... }: from VoidMap's ONE spawn list (Data/Mobs.lua, every spot of that mob
+-- there, players' own first), so the GPS sends you to the nearest one (merge stage 4 D11, 12-28; the drop list's own
+-- single spot is only for the mobs the spawn list doesn't have). Names -> spawn keys built once, on the first ask.
+local keysByName
+local function dropperSpots(name, map)
+    if not keysByName then
+        keysByName = {}
+        for k, n in pairs(ns.MobNames or {}) do
+            if type(k) == "string" and k:sub(1, 1) == "n" and type(n) == "string" then
+                local l = n:lower()
+                local list = keysByName[l] or {}
+                keysByName[l] = list
+                list[#list + 1] = k
+            end
+        end
+    end
+    local at = {}
+    for _, k in ipairs(type(name) == "string" and keysByName[name:lower()] or {}) do
+        local s = ns.Spawns and ns.Spawns[k] and ns.Spawns[k][map]
+        for i = 1, (s and #s or 0) - 5, 6 do
+            local x, y = tonumber(s:sub(i, i + 2)), tonumber(s:sub(i + 3, i + 5))
+            if x and y then at[#at + 1] = { map, x / 1000, y / 1000 } end
+        end
+    end
+    return at
+end
+
 -- where you are with a quest, in words: text, r, g, b
 local function questState(qid)
     local vq = VQ()
@@ -1630,7 +1703,7 @@ local function itemSpots(item, name)
     local fac = G:FactionLetter()
     -- the quests that give it, the one you can take first (the Supply Bag has four, one per Argent Dawn standing)
     local quests = {}
-    for i, r in ipairs(ns.QREWARDS or {}) do
+    for i, r in ipairs(ns.Data and ns.Data.RewardRows and ns.Data.RewardRows() or {}) do
         if r[2] == item and (r[6] == "" or fac == "" or r[6] == fac) then
             local st = questState(r[4]) or ""
             local rank = (st:find("^In your") or st:find("^Ready")) and 0 or st:find("^You can") and 1 or st:find("^Not for") and 4
@@ -1648,16 +1721,18 @@ local function itemSpots(item, name)
                 local mine = safeCall(C_QuestLog and C_QuestLog.GetLogIndexForQuestID, r[4])
                 local t = not done and questTarget(r[4])
                 local line = t and t.line and t or nil      -- an earlier part first: Route goes there
-                out[#out + 1] = { name = "Quest: " .. r[3], map = line and line.map or r[8],
-                    x = line and line.x or r[9] / 10000, y = line and line.y or r[10] / 10000,
-                    sub = "from " .. r[7] .. ", " .. Geo.MapName(r[8]) .. (r[5] > 0 and (" · level " .. r[5] .. "+") or "")
-                        .. (r[11] == 1 and " · pick one" or "") .. (st and (" · " .. st) or "")
+                local who, gm, gx, gy = giverOf(r[4])
+                who, gm, gx, gy = who or "?", gm or 0, gx or 0, gy or 0
+                out[#out + 1] = { name = "Quest: " .. r[3], map = line and line.map or gm,
+                    x = line and line.x or gx, y = line and line.y or gy,
+                    sub = "from " .. who .. ", " .. Geo.MapName(gm) .. (r[5] > 0 and (" · level " .. r[5] .. "+") or "")
+                        .. (r[7] == 1 and " · pick one" or "") .. (st and (" · " .. st) or "")
                         .. (line and (" · Route: to " .. line.name .. ", " .. Geo.MapName(line.map)) or ""),
-                    more = VQ() and VQ().ForeverQuests and VQ().ForeverQuests[r[4]] and { kind = "quest", qid = r[4], name = r[3] } or nil,
+                    more = VQ() and ns.Quests and ns.Quests[r[4]] and { kind = "quest", qid = r[4], name = r[3] } or nil,
                     go = not done and function()
                         -- already in your log: what's next for it (the objective, the turn-in), not its giver again
                         if (mine or line) and VQ() then go({ kind = "quest", qid = r[4], name = r[3] }) return end
-                        start({ name = r[7], sub = r[3] .. " · reward: " .. name, map = r[8], x = r[9] / 10000, y = r[10] / 10000, npc = true, goal = r[4] })
+                        start({ name = who, sub = r[3] .. " · reward: " .. name, map = gm, x = gx, y = gy, npc = true, goal = r[4] })
                     end or nil }
             end
         end
@@ -1684,9 +1759,10 @@ local function itemSpots(item, name)
     end
     for i, m in ipairs(ns.DROPS and ns.DROPS[item] or {}) do
         if i > 1 then break end
-        out[#out + 1] = { name = "Drops from " .. m[1], map = m[2], x = m[6], y = m[7],
+        local at = nearestOf(dropperSpots(m[1], m[2])) or { m[2], m[6], m[7] }
+        out[#out + 1] = { name = "Drops from " .. m[1], map = m[2], x = at[2], y = at[3],
             sub = ("%s · level %s · %g%% chance"):format(Geo.MapName(m[2]), m[3] == m[4] and m[3] or (m[3] .. "-" .. m[4]), m[5]),
-            go = function() start({ name = m[1], sub = "drops " .. name, map = m[2], x = m[6], y = m[7], npc = true }) end }
+            go = function() start({ name = m[1], sub = "drops " .. name, map = m[2], x = at[2], y = at[3], npc = true }) end }
     end
     return out
 end
@@ -1730,8 +1806,8 @@ end
 local DOES = { { "k", "Kill" }, { "c", "Kill" }, { "d", "Get it from" }, { "r", "Get it from" }, { "o", "Find" }, { "u", "Use your item on" } }
 local function questWork(vq, qid)
     local by, seen = {}, {}
-    for _, ref in ipairs(vq.ForeverMobs and vq.ForeverMobs[qid] or {}) do
-        local n = vq.ForeverMobNames and vq.ForeverMobNames[ref[2]]
+    for _, ref in ipairs(ns.Targets and ns.Targets[qid] or {}) do
+        local n = ns.MobNames and ns.MobNames[ref[2]]
         for _, d in ipairs(DOES) do
             if d[1] == ref[1] and n and not seen[d[2] .. n] then
                 seen[d[2] .. n] = true
@@ -1761,8 +1837,8 @@ local function questAbout(r)
         if type(t) == "string" and t ~= "" then a.text[#a.text + 1] = { t, cr or 0.85, cg or 0.85, cb or 0.88 } end
     end
     local lv = F and safeCall(F.KnownLevel, F, qid) or 0
-    local info = vq.ForeverQuests and vq.ForeverQuests[qid] or {}
-    local zone = vq.ForeverNames and (vq.ForeverNames[info[2] or 0] or vq.ForeverNames[info[9] or 0])
+    local info = ns.Quests and ns.Quests[qid] or {}
+    local zone = ns.QuestNames and (ns.QuestNames[info[2] or 0] or ns.QuestNames[info[9] or 0])
     a.kind = "Quest" .. ((type(lv) == "number" and lv > 0) and (" · level " .. lv) or "") .. (zone and (" · " .. zone) or "")
     add(questState(qid))
     -- what to do: your log's own words, else what our data knows
@@ -1786,7 +1862,7 @@ local function questAbout(r)
     if rew then add("Reward: " .. rew, 0.4, 1, 0.4) end
     local rep = {}
     for id, n in tostring(info[12] or ""):gmatch("(%d+):(%-?%d+)") do
-        local who = vq.ForeverFactions and vq.ForeverFactions[tonumber(id)]
+        local who = ns.QuestFactions and ns.QuestFactions[tonumber(id)]
         if who and tonumber(n) > 0 and #rep < 3 then rep[#rep + 1] = "+" .. n .. " " .. who end
     end
     if #rep > 0 then add("Reputation: " .. table.concat(rep, ", "), 0.55, 0.65, 1) end
@@ -1804,7 +1880,7 @@ local function questAbout(r)
     local ready = inLog and safeCall(C_QuestLog.IsComplete, qid)
     local function spot(label, who, m, x, y, npc, extra)
         if not (m and x and y) then return end
-        a.spots[#a.spots + 1] = { name = label .. ": " .. who, sub = Geo.MapName(m), map = m, x = x, y = y,
+        a.spots[#a.spots + 1] = { name = label .. ": " .. who, sub = Geo.MapName(m), map = m, x = x, y = y, label = label, who = who,
             go = function()
                 local t = { name = who, sub = r.name .. " · " .. label:lower(), map = m, x = x, y = y, npc = npc, qname = r.name, goal = qid }
                 for k, v in pairs(extra or {}) do t[k] = v end
@@ -1823,13 +1899,15 @@ local function questAbout(r)
     end
     local function pick()
         local s = St and safeCall(St.Get, St, qid)
-        if s then spot("Pick up", safeCall(St.Giver, St, qid) or "quest giver", s.m, s.x, s.y, s.how ~= "object") end
+        if s and s.how == "item" then   -- an item starts it: the NPC that drops it / the object it's in (12-26)
+            spot("Get the item", safeCall(St.Giver, St, qid) or "the item", s.m, s.x, s.y, s.src ~= "o")
+        elseif s then spot("Pick up", safeCall(St.Giver, St, qid) or "quest giver", s.m, s.x, s.y, s.how ~= "object") end
     end
     local function work()
         local first = firstStep(vq, qid)
         if first and first.map then spot("Do first", first.name or "first step", first.map, first.x, first.y, nil, { stepOf = first.stepOf }) end
         local o = nearestObjective(vq, qid)
-        local at = not o and dn and VD().EntranceOf and nearestOf(safeCall(VD().EntranceOf, VD(), dn))
+        local at = not o and dn and ns.Data and nearestOf(safeCall(ns.Data.EntranceOf, dn))
         if o then spot("Do it", o.name or "objective", o.map, o.x, o.y)
         elseif at then spot("Do it", dn .. " entrance", at[1], at[2], at[3])
         else
@@ -1843,6 +1921,35 @@ local function questAbout(r)
         if t then spot("Turn in", safeCall(St.Turnin, St, qid) or "turn-in", t.m, t.x, t.y, true) end
     end
     if ready then turnin() elseif inLog then work(); turnin() elseif not done then line(); pick(); work(); turnin() end
+    -- the same NPC gives it and takes it back: one line, one Route (the user 12-27, Soothing Spices: "Pick up 'Swamp
+    -- Eye' Jarl ... why does it say 2 with route?")
+    local pickAt, turnAt
+    for i, s in ipairs(a.spots) do
+        if s.label == "Pick up" then pickAt = i elseif s.label == "Turn in" then turnAt = i end
+    end
+    local p, t = pickAt and a.spots[pickAt], turnAt and a.spots[turnAt]
+    if p and t and p.who == t.who and p.map == t.map and math.abs(p.x - t.x) < 0.01 and math.abs(p.y - t.y) < 0.01 then
+        p.name, p.label = "Pick up and turn in: " .. p.who, "Pick up and turn in"
+        table.remove(a.spots, turnAt)
+    end
+    -- an item for sale with this exact name: who sells it nearest, for gold (the user 12-27: Soothing Spices is a quest
+    -- AND the spice Orgrimmar's cooking supplier sells: "a section in the same pop-up that just says, buy from NPC")
+    local ln = (r.name or ""):lower()
+    for _, g in ipairs(goods or {}) do
+        if g.lname == ln then
+            local e = ns.Goods and safeCall(ns.Goods.Get, ns.Goods, g.item)
+            local v
+            for _, x in ipairs(e and e.vendors or {}) do if not x.cost then v = x; break end end
+            if v and v.map and v.x and v.y then
+                local item = g.item
+                a.spots[#a.spots + 1] = { name = "Buy " .. (e.name or r.name) .. " from: " .. v.name, sub = Geo.MapName(v.map),
+                    map = v.map, x = v.x, y = v.y, label = "Buy",
+                    go = function() go({ kind = "item", name = e.name or r.name, item = item, map = v.map, x = v.x, y = v.y,
+                        npc = true, vendor = v, sub = "Sold by " .. v.name }) end }
+            end
+            break
+        end
+    end
     if #a.spots == 0 then a.head = done and "Nothing left to do here." or "Where it starts isn't in our data yet." end
     return a
 end
@@ -1889,10 +1996,10 @@ local function creatureAbout(r)
     end
     -- quests they start that are still open to you
     local vq = VQ()
-    if vq and vq.ForeverSeed and vq.Forever and vq.ForeverQuests then
+    if vq and ns.Givers and vq.Forever and ns.Quests then   -- (VoidMap's one giver store)
         local list = {}
-        for qid, s in pairs(vq.ForeverSeed) do
-            local q = type(s) == "table" and s.giver == r.name and vq.ForeverQuests[qid]
+        for qid, s in pairs(ns.Givers) do
+            local q = type(s) == "table" and s.giver == r.name and ns.Quests[qid]
             if q and safeCall(vq.Forever.Eligible, vq.Forever, q)
                 and not safeCall(C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted, qid) then
                 list[#list + 1] = q[1]
@@ -2085,7 +2192,7 @@ function S:ShowCard(r, again)
             row.spot = s
             row:ClearAllPoints()
             row:SetPoint("TOPLEFT", 12, -y); row:SetWidth(W - 24)
-            row.name:SetText(s.name .. (s.more and "  |cff00c7ff...|r" or "")); row.name:SetTextColor(1, 1, 1)
+            row.name:SetText(s.name .. (s.more and "  |cff8fd6ff...|r" or "")); row.name:SetTextColor(1, 1, 1)
             row.sub:SetText(s.sub or "")
             row.b:SetShown(s.go ~= nil)
             local h = 18 + math.max(10, row.sub:GetStringHeight() or 10) + 6

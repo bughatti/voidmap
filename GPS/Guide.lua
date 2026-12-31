@@ -64,6 +64,7 @@ local function setWaypoint(cont, wx, wy)
                 local p = UiMapPoint.CreateFromCoordinates(m, x, y)
                 active.wp = p
                 active.settingWp = true
+                if mapNS.Way then mapNS.Way:Mark("gps", m, x, y, true) end   -- (VoidMap's one arrow owner, 12-26)
                 C_Map.SetUserWaypoint(p)
                 C_SuperTrack.SetSuperTrackedUserWaypoint(true)
                 active.settingWp = false
@@ -163,7 +164,7 @@ local function instruction(step, d)
 end
 
 local function buildBox()
-    local A = { 0, 0.78, 1 }
+    local A = { 0.56, 0.84, 1 }
     box = CreateFrame("Frame", "VoidGPSBox", UIParent)
     box:SetSize(320, 70)
     box:SetFrameStrata("MEDIUM")   -- under the world map (the user: the map may cover it, that's fine)
@@ -179,6 +180,14 @@ local function buildBox()
         VoidMapGPSDB.boxPos = { p, rp, x, y }
         if ns.Hunt then ns.Hunt:Anchor(self) end   -- the Target button follows (after combat if in it)
     end)
+    -- Ctrl + Alt + mouse wheel resizes it (12-27): its spot saved again its own way, the Target button follows
+    if ns.MoveSize then
+        ns.MoveSize(box, { db = function() return VoidMapGPSDB end, key = "gpsBox", onSized = function(self)
+            local p, _, rp, x, y = self:GetPoint()
+            VoidMapGPSDB.boxPos = { p, rp, x, y }
+            if ns.Hunt then ns.Hunt:Anchor(self) end
+        end })
+    end
     local bg = box:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints()
     bg:SetColorTexture(0.05, 0.05, 0.07, 0.9)
@@ -231,7 +240,7 @@ local function updateBox(px, py)
     if not box then buildBox() end
     if not active then box:Hide(); return end
     local t = active.target
-    box.title:SetText("|cff00c7ffGPS|r  " .. (t.name or "?") .. (t.sub and t.sub ~= "" and (" |cff8c8c9e" .. t.sub .. "|r") or ""))
+    box.title:SetText("|cff8fd6ffGPS|r  " .. (t.name or "?") .. (t.sub and t.sub ~= "" and (" |cff8c8c9e" .. t.sub .. "|r") or ""))
     local step = active.steps and active.steps[active.idx]
     if active.blocked then
         box.line:SetText("|cffff8800" .. active.blocked .. "|r")
@@ -493,7 +502,10 @@ G:OnReady(function()
         if not active or active.settingWp or not active.wp then return end
         if not sameWp(C_Map.GetUserWaypoint(), active.wp) then
             active.wp = nil
-            G:Print("Route stopped: another waypoint was set.")
+            -- another VoidMap part took it (a click on a quest line, a dungeon entrance): say which one (12-26)
+            local who = mapNS.Way and mapNS.Way:OwnerNow()
+            if who and who ~= "gps" then G:Print("Route stopped: " .. mapNS.Way:NameOf(who) .. " took over the arrow.")
+            else G:Print("Route stopped: another waypoint was set.") end
             Guide:Stop("replaced")
         end
     end)

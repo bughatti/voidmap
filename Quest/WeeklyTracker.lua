@@ -30,7 +30,7 @@ local function safe(fn, ...) if not fn then return nil end local ok, a, b, c = p
 -- WoW Forever has no coffer keys or delves, and its cap is 60, so a level-60 character got
 -- "Coffer keys: 0" lines and quest-line scans on every zone change. ForeverQuests.lua loads
 -- first and only sets this table on Forever (Forever audit, 2026-11-10).
-local FOREVER = VQ.ForeverQuests ~= nil
+local FOREVER = ns.Quests ~= nil
 
 local CUR_KEYS, CUR_SHARDS, CUR_UNDERCOIN, CUR_JOURNEY = 3028, 3310, 2803, 3464
 local SHARDS_PER_KEY, VENDOR_KEYS, VENDOR_PRICE, VENDOR_RANK = 100, 2, 2000, 6

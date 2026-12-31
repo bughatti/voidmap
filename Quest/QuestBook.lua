@@ -25,7 +25,7 @@ local VQ = VoidQuest
 local B = {}
 VQ.Book = B
 
-local ACC = { 0, 0.78, 1 }
+local ACC = { 0.56, 0.84, 1 }
 local W, H = 860, 560
 local CAT_W, CAT_ROW, CAT_ROWS = 200, 18, 26
 local ROW_H, ROWS = 28, 15
@@ -146,11 +146,11 @@ B.CanUse = CanUse
 -- shows"): its slot (Off Hand, One-Hand, Held In Off-hand ...), type and sub type (Weapon, Daggers,
 -- Leather ...), from the client at once (GetItemInfoInstant needs no server data). One-hand weapons
 -- also say "off hand": dual wielders hold them there.
--- quality, item level, required level of a quest reward (ForeverRewardInfo.lua), or nil
+-- quality, item level, required level of a quest reward (VoidMap's one item table, Data/ItemInfo.lua), or nil
 function B.RewardInfo(id)
-    local s = VQ.ForeverRewardInfo and VQ.ForeverRewardInfo[id]
+    local s = ns.ItemInfo and ns.ItemInfo[id]
     if not s then return nil end
-    local q, il, rl = s:match("^(%d+),(%d+),(%d+)$")
+    local q, il, rl = s:match("^(%d+),(%d+),(%d+)")
     return tonumber(q), tonumber(il), tonumber(rl)
 end
 
@@ -228,8 +228,8 @@ local function Build()
     local F = FZ()
     all, byZone, byId = {}, {}, {}
     zoneCont = continentsOfZones()
-    local names = VQ.ForeverNames or {}
-    for id, r in pairs(VQ.ForeverQuests or {}) do
+    local names = ns.QuestNames or {}
+    for id, r in pairs(ns.Quests or {}) do
         local t = (r[1] or ""):lower()
         local dev = t:find("test quest", 1, true) or t:find("[dnt]", 1, true) or t:find("[ph]", 1, true) or t:find("deprecated", 1, true)
         if not dev and F:Eligible(r) then
@@ -270,11 +270,8 @@ local function VD()
 end
 B.VD = VD
 
--- Raids WoW Forever hasn't opened yet: the guide knows their loot, but nobody can go there (seen 2026-12-20: "16+ slot bag"
--- offered Zul'Gurub). Take one out here when it opens (VoidGear's OPEN_RAIDS is the same list the other way round).
-local CLOSED_RAIDS = { ["Molten Core"] = true, ["Blackwing Lair"] = true, ["Zul'Gurub"] = true, ["Ahn'Qiraj"] = true,
-    ["Ruins of Ahn'Qiraj"] = true, ["Temple of Ahn'Qiraj"] = true, ["Naxxramas"] = true }
-local function Closed(name) return CLOSED_RAIDS[((name or ""):gsub("^The ", ""))] or false end
+-- raids WoW Forever hasn't opened yet: VoidMap's one list (Data/Lookup.lua, ns.Data.IsClosed; it lived here and in the GPS)
+local function Closed(name) return ns.Data and ns.Data.IsClosed(name) or false end
 
 local function BuildDrops()
     if drops then return drops end
@@ -399,14 +396,14 @@ end
 -- the way to a drop's dungeon: its entrance (VoidDungeon's, learned ones too), routed like a quest giver
 function B.GoDrop(d)
     local J = VD()
-    local at = J and J.EntranceOf and J:EntranceOf(d.dungeon)
+    local at = ns.Data and ns.Data.EntranceOf(d.dungeon)   -- (VoidMap's data layer: works with the dungeon guide off too)
     at = at and at[1]
     if not at then
         VQ:Print(("%s: the entrance isn't known yet (VoidMap's dungeon guide learns it when you walk in)."):format(d.dungeon))
         return
     end
-    local ok, why = ns.Route:Go({ map = at[1], x = at[2], y = at[3], name = d.dungeon .. " entrance" },
-        { say = function(msg) VQ:Print(msg) end })
+    local ok, why = ns.Way:Go({ map = at[1], x = at[2], y = at[3], name = d.dungeon .. " entrance" },
+        { owner = "book", say = function(msg) VQ:Print(msg) end })
     if not ok then VQ:Print(("%s: %s"):format(d.dungeon, why or "can't pin there")) end
 end
 
@@ -738,7 +735,7 @@ local function FillRow(row, e)
         if e.bosses > 1 then bits[#bits + 1] = ("+%d more boss%s"):format(e.bosses - 1, e.bosses > 2 and "es" or "") end
         if e.status == "later" then bits[#bits + 1] = STATUS_TEXT.later end
         local J = VD()
-        if not (J and J.EntranceOf and J:EntranceOf(e.dungeon)) then bits[#bits + 1] = "|cff888888entrance not known yet|r" end
+        if not (ns.Data and ns.Data.EntranceOf(e.dungeon)) then bits[#bits + 1] = "|cff888888entrance not known yet|r" end
         row.sub:SetText(table.concat(bits, "  ·  "))
         local b = row.items[1]   -- the item on the right too: hover, shift-click to link (like a reward)
         b.item = e.item
@@ -905,7 +902,7 @@ local function Render()
                 b.text:SetText("|cffffd200" .. c2.header .. "|r"); b.count:SetText(""); b.bar:Hide()
             else
                 local sel = (not B.query) and B.cat == c2.key
-                b.text:SetText((sel and "|cff00c7ff" or "|cffffffff") .. "  " .. c2.label .. "|r")
+                b.text:SetText((sel and "|cff8fd6ff" or "|cffffffff") .. "  " .. c2.label .. "|r")
                 if c2.list then
                     local cc = Counts(c2.list)
                     b.count:SetText(("%d/%d"):format(cc.done, cc.all))
@@ -937,7 +934,7 @@ local function BuildWindow()
 
     local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     title:SetPoint("TOPLEFT", 12, -10)
-    title:SetText("|cff00c7ffQuest Book|r")
+    title:SetText("|cff8fd6ffQuest Book|r")
     local close = CreateFrame("Button", nil, f, "UIPanelCloseButton"); close:SetPoint("TOPRIGHT", 2, 2)
 
     -- search
@@ -1132,7 +1129,7 @@ function B:SelfTest()
 end
 
 function B:Toggle()
-    if not (VQ.ForeverQuests and FZ()) then VQ:Print("the Quest Book is for WoW Forever."); return end
+    if not (ns.Quests and FZ()) then VQ:Print("the Quest Book is for WoW Forever."); return end
     win = win or BuildWindow()
     B.win = win
     win:SetShown(not win:IsShown())

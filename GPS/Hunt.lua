@@ -55,8 +55,10 @@ function H:Anchor(box)
         C_Timer.After(0.2, function() H:Anchor(box) end)
         return
     end
+    -- (in UIParent's units: the box can be resized with Ctrl + Alt + wheel, 12-27)
+    local k = box:GetEffectiveScale() / UIParent:GetEffectiveScale()
     btn:ClearAllPoints()
-    btn:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMLEFT", r - 6, b + 5)
+    btn:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMLEFT", r * k - 6, b * k + 5)
     apply(self.name)
 end
 

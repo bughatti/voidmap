@@ -213,7 +213,7 @@ local function Render(tt, quests)
     local lines = G.Build(quests, Me(), function(name) return map[name] end, n > 0 and n or nil, ColorOf)
     for _, l in ipairs(lines) do
         if l[2] then tt:AddDoubleLine(l[1], l[2], l[3], l[4], l[5], l[6], l[7], l[8])
-        else tt:AddLine(l[1], l[3], l[4], l[5]) end
+        else VoidTipLines.Add(tt, l[1], l[3], l[4], l[5]) end
     end
 end
 
@@ -297,7 +297,7 @@ local function RaidLines(tt, lines)
                     local left = "  Raid on " .. txt .. ": " .. n .. ((other or 0) > 0 and (" (" .. other .. " other groups)") or "")
                     tt:AddDoubleLine(left, who, 0.53, 0.8, 1, 0.85, 0.85, 0.85)
                 else
-                    tt:AddLine("  Raid on " .. txt .. ": nobody else", 0.5, 0.5, 0.5)
+                    VoidTipLines.Add(tt, "  Raid on " .. txt .. ": nobody else", 0.5, 0.5, 0.5)
                 end
             end
         end
@@ -308,7 +308,7 @@ G.RaidLines = RaidLines
 -- if Render fails after the game's lines were hidden, put them back plainly
 local function Raw(tt, lines)
     for _, ln in ipairs(lines) do
-        if QUEST_LINE[ln.type] and type(ln.leftText) == "string" then tt:AddLine(ln.leftText, 1, 1, 1) end
+        if QUEST_LINE[ln.type] and type(ln.leftText) == "string" then VoidTipLines.Add(tt, ln.leftText, 1, 1, 1) end
     end
 end
 

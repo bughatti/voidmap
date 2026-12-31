@@ -59,7 +59,7 @@ function mod:Init()
     -- Tooltip
     btn:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-        GameTooltip:SetText("|cff00c7ffVoidQuest|r")
+        GameTooltip:SetText("|cff8fd6ffVoidQuest|r")
         GameTooltip:AddLine("Dynamic campaign guide", 1, 1, 1)
         GameTooltip:AddLine(" ")
         GameTooltip:AddLine("Left-click: toggle guide", 0.7, 0.7, 0.7)

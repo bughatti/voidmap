@@ -21,7 +21,7 @@ local E = {}
 ns.Errands = E
 G.Errands = E
 
-local A = { 0, 0.78, 1 }
+local A = { 0.56, 0.84, 1 }
 local FONT = "Fonts\\FRIZQT__.TTF"
 local box, merchantBtn
 local hidden = false   -- closed with X: back when the list changes
@@ -153,6 +153,13 @@ local function buildBox()
         local p, _, rp, x, y = self:GetPoint()
         VoidMapGPSDB.errandsPos = { p, rp, x, y }
     end)
+    -- Ctrl + Alt + mouse wheel resizes it (12-27)
+    if ns.MoveSize then
+        ns.MoveSize(box, { db = function() return VoidMapGPSDB end, key = "errands", onSized = function(self)
+            local p, _, rp, x, y = self:GetPoint()
+            VoidMapGPSDB.errandsPos = { p, rp, x, y }
+        end })
+    end
     local pos = VoidMapGPSDB.errandsPos
     if pos then box:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
     else box:SetPoint("RIGHT", UIParent, "RIGHT", -260, 120) end
@@ -216,7 +223,7 @@ local function line(i)
             GameTooltip:AddLine("Click: show the way.", 0.6, 0.6, 0.6)
         elseif self.item then
             GameTooltip:SetItemByID(self.item)
-            if self.why then GameTooltip:AddLine("For: " .. self.why, 0, 0.78, 1) end
+            if self.why then GameTooltip:AddLine("For: " .. self.why, 0.56, 0.84, 1) end
             GameTooltip:AddLine("Right-click: take it off the list.", 0.6, 0.6, 0.6)
         end
         GameTooltip:Show()
@@ -318,7 +325,7 @@ function E:Merchant()
         merchantBtn:SetScript("OnEnter", function(self)
             local offers, cost = merchantOffers()
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:AddLine("Buy your errands here", 0, 0.78, 1)
+            GameTooltip:AddLine("Buy your errands here", 0.56, 0.84, 1)
             for _, o in ipairs(offers) do GameTooltip:AddLine(("%d  %s"):format(o.items, o.e.name), 1, 1, 1) end
             GameTooltip:AddLine("Total: " .. money(cost), 1, 0.82, 0)
             GameTooltip:Show()

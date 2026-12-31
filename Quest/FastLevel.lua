@@ -1,4 +1,5 @@
 if (select(2, ...) or {}).questOff then return end   -- VoidMap Parts.lua: the Quest guide part is off, or the old full VoidQuest still runs it
+local mapNS = select(2, ...) or {}   -- VoidMap's namespace: its data layer (ns.Givers, ns.Chains; merge stage 4)
 ----------------------------------------------------------------------
 -- VoidQuest — Fast level (WoW Forever): follow the 1-60 leveling path in the guided box
 --
@@ -19,7 +20,7 @@ if (select(2, ...) or {}).questOff then return end   -- VoidMap Parts.lua: the Q
 --                          dunSince = { [route key .. step] = time first shown } }
 ----------------------------------------------------------------------
 local VQ = VoidQuest
-if not VQ.ForeverQuests then return end   -- WoW Forever only
+if not mapNS.Quests then return end   -- WoW Forever only
 
 local F = VQ:NewModule("FastLevel")
 VQ.FastLevel = F
@@ -183,7 +184,7 @@ local function complete(q) return safe(C_QuestLog.IsComplete, q) and true or fal
 local function title(q)
     local t = safe(C_QuestLog.GetTitleForQuestID, q)
     if type(t) == "string" and t ~= "" then return t end
-    local e = VQ.ForeverQuests and VQ.ForeverQuests[q]
+    local e = mapNS.Quests and mapNS.Quests[q]
     return e and e[1] or ("quest " .. q)
 end
 
@@ -192,7 +193,7 @@ end
 -- (VoidMapQuestDB.qlv, filled from it, held 867 quests at 60 and the Barrens' Disrupt the Attacks, level 12, at 17: the
 -- loop offered it grey at 18, the user 2026-11-26)
 local function questLevel(q)
-    local r = VQ.ForeverRules and VQ.ForeverRules[q]
+    local r = mapNS.Rules and mapNS.Rules[q]
     if r and r.lv then return r.lv end
     local idx = safe(C_QuestLog.GetLogIndexForQuestID, q)
     local info = idx and safe(C_QuestLog.GetInfo, idx)
@@ -228,9 +229,9 @@ end
 local function canTake(q, group)
     -- not a WoW Forever quest at all (Blizzard's Forever data doesn't list it): no one gives it. The route data held
     -- quest 1149 (Thousand Needles) and the box sent you to pick it up (the leveling simulator, 2026-11-27)
-    if VQ.ForeverQuests and not VQ.ForeverQuests[q] then return false end
+    if mapNS.Quests and not mapNS.Quests[q] then return false end
     if (tooHigh(q) and not group) or tooLow(q) then return false end
-    local r = VQ.ForeverRules and VQ.ForeverRules[q]
+    local r = mapNS.Rules and mapNS.Rules[q]
     if not r then return true end
     if r.ml and (UnitLevel("player") or 0) < r.ml then return false end
     for _, a in ipairs(r.pa or {}) do if not done(a) then return false end end
@@ -613,7 +614,7 @@ local Loop = {}
 F.Loop = Loop
 
 local function questXP(q)
-    local e = VQ.ForeverQuests and VQ.ForeverQuests[q]
+    local e = mapNS.Quests and mapNS.Quests[q]
     local x = e and tonumber(e[4])
     return (x and x > 0) and x or 1000
 end
@@ -686,12 +687,14 @@ local function groupDone(q, grp)
     return false
 end
 
+-- the other faction's town (Data/Lookup.lua): its spots never count
+local function enemyCity(m) return mapNS.Data and mapNS.Data.EnemyCity and mapNS.Data.EnemyCity(m) end
 -- where to do an objective group: the densest group of its spawn points near you (on your continent) -> stop fields
 local function areaOf(grp, pc, px, py)
     local pts, cells = {}, {}
     for _, key in ipairs(grp.keys) do
         for m, s in pairs((VQ.ForeverSpawns and VQ.ForeverSpawns[key]) or {}) do
-            local a = type(s) == "string" and mapToWorld(m)
+            local a = type(s) == "string" and not enemyCity(m) and mapToWorld(m)
             if a and a.c == pc then
                 for i = 1, #s - 5, 6 do
                     local mx, my = tonumber(s:sub(i, i + 2)), tonumber(s:sub(i + 3, i + 5))
@@ -772,7 +775,7 @@ end
 -- you to "do" them out in the Barrens (found by the leveling simulator, tools/cmd/vq-sim, 2026-11-27). A breadcrumb goes
 -- to someone ELSE (Hamuul Runetotem, Nara Wildmane: done out here).
 local function runQuest(q)
-    local e = VQ.ForeverQuests and VQ.ForeverQuests[q]
+    local e = mapNS.Quests and mapNS.Quests[q]
     if not (e and (e[6] or ""):find("[DR]")) then return false end
     if #groupsOf(q) > 0 then return true end
     local g, t = VQ.Starts and VQ.Starts:Get(q), VQ.Starts and VQ.Starts:TurninSpot(q)
@@ -794,7 +797,7 @@ local function farJob(q, pc)
     for _, grp in ipairs(gs) do
         for _, key in ipairs(grp.keys) do
             for m in pairs((VQ.ForeverSpawns and VQ.ForeverSpawns[key]) or {}) do
-                local a = mapToWorld(m)
+                local a = not enemyCity(m) and mapToWorld(m)
                 if a and a.c == pc then return false end
             end
         end
@@ -862,7 +865,7 @@ local followersOf
 local function followers(q)
     if not followersOf then
         followersOf = {}
-        for f, r in pairs(VQ.ForeverRules or {}) do
+        for f, r in pairs(mapNS.Rules or {}) do
             for _, k in ipairs({ "pa", "py" }) do
                 for _, a in ipairs(r[k] or {}) do
                     followersOf[a] = followersOf[a] or {}
@@ -877,7 +880,7 @@ end
 -- canTake, with the quests in assumed counted as done (they're turned in before it on the loop)
 local function canTakeIf(q, assumed)
     if tooHigh(q) or tooLow(q) then return false end
-    local r = VQ.ForeverRules and VQ.ForeverRules[q]
+    local r = mapNS.Rules and mapNS.Rules[q]
     if not r then return true end
     if r.ml and (UnitLevel("player") or 0) < r.ml then return false end
     local function d(a) return assumed[a] or done(a) end
@@ -892,7 +895,7 @@ end
 -- the first follow-up of prev you could take once the quests in assumed are turned in
 local function chainNext(prev, assumed)
     for _, f in ipairs(followers(prev)) do
-        local e = VQ.ForeverQuests and VQ.ForeverQuests[f]
+        local e = mapNS.Quests and mapNS.Quests[f]
         if e and not (e[6] or ""):find("[DREPdwr]") and (tonumber(e[4]) or 0) > 0 and not done(f) and not inLog(f)
            and not runQuest(f) and canTakeIf(f, assumed)
            and (not (VQ.Forever and VQ.Forever.ForMe) or VQ.Forever:ForMe(f)) then
@@ -905,7 +908,7 @@ end
 local function sameNpcFollowers(q, tin, pc)
     local out = {}
     for _, f in ipairs(followers(q)) do
-        local e = VQ.ForeverQuests and VQ.ForeverQuests[f]
+        local e = mapNS.Quests and mapNS.Quests[f]
         if e and not (e[6] or ""):find("[DREPdwr]") and (tonumber(e[4]) or 0) > 0 and not done(f) and not inLog(f)
            and not runQuest(f) and canTakeIf(f, { [q] = true })
            and (not (VQ.Forever and VQ.Forever.ForMe) or VQ.Forever:ForMe(f)) then
@@ -1250,7 +1253,7 @@ end
 local classTrainerOpen = false
 local function isClassTrainer(name)
     if type(name) ~= "string" or (issecretvalue and issecretvalue(name)) then return false end
-    for _, t in ipairs((VQ.Trainers and VQ.Trainers[classFile() or ""]) or {}) do
+    for _, t in ipairs(mapNS.Data and mapNS.Data.ClassTrainers(classFile()) or {}) do   -- (the place list, merge stage 4 D9)
         if t[1] == name then return true end
     end
     return false
@@ -1286,7 +1289,7 @@ local function myTrainers(pc)
     local fac = UnitFactionGroup and UnitFactionGroup("player")
     fac = (fac == "Horde" and "H") or (fac == "Alliance" and "A") or ""
     local out = {}
-    for _, t in ipairs((VQ.Trainers and VQ.Trainers[classFile() or ""]) or {}) do
+    for _, t in ipairs(mapNS.Data and mapNS.Data.ClassTrainers(classFile()) or {}) do   -- (the place list, merge stage 4 D9)
         if t[5] == "AH" or t[5] == fac then
             local c, wx, wy = worldOf(t[2], t[3], t[4])
             if c and c == pc then out[#out + 1] = { name = t[1], m = t[2], mx = t[3], my = t[4], c = c, x = wx, y = wy } end
@@ -1422,7 +1425,7 @@ local opensSet
 local function opens(q)
     if not opensSet then
         opensSet = {}
-        for _, r in pairs(VQ.ForeverRules or {}) do
+        for _, r in pairs(mapNS.Rules or {}) do
             for _, a in ipairs(r.pa or {}) do opensSet[a] = true end
             for _, a in ipairs(r.py or {}) do opensSet[a] = true end
         end
@@ -1447,8 +1450,8 @@ local function sideQuests(tour, planned, wideFrom)
     local need = (UnitXPMax("player") or 0) * SIDE_MIN_XP
     local out = {}
     local FZ = VQ.Forever
-    for q, s in pairs(VQ.ForeverSeed or {}) do
-        local e = VQ.ForeverQuests and VQ.ForeverQuests[q]
+    for q, s in pairs(mapNS.Givers or {}) do
+        local e = mapNS.Quests and mapNS.Quests[q]
         -- (not repeatable either, and with real XP: 0 read as "unknown" let Flawed Power Stone in, test 5u; a lead-in
         -- worth little opens a chain: no XP bar for it, The Missing Shipment 100 XP -> Stolen Booty)
         if e and s.m and maps[s.m] and not planned[q] and not (e[6] or ""):find("[DREPdwr]") and (tonumber(e[4]) or 0) > 0

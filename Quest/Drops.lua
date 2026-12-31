@@ -367,7 +367,7 @@ end
 
 -- /vq drops: what's recorded for the quests in your log.
 function D:List()
-    local p = "|cff00c7ffVoidQuest|r "
+    local p = "|cff8fd6ffVoidQuest|r "
     local any = false
     for i = 1, (safe(C_QuestLog.GetNumQuestLogEntries) or 0) do
         local info = safe(C_QuestLog.GetInfo, i)

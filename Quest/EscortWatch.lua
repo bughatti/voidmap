@@ -1,4 +1,5 @@
 if (select(2, ...) or {}).questOff then return end   -- VoidMap Parts.lua: the Quest guide part is off, or the old full VoidQuest still runs it
+local mapNS = select(2, ...) or {}   -- VoidMap's namespace: its data layer (ns.Escort; merge stage 4)
 ----------------------------------------------------------------------
 -- VoidQuest — EscortWatch: what players actually see at escort quests (WoW Forever)
 --
@@ -18,7 +19,7 @@ if (select(2, ...) or {}).questOff then return end   -- VoidMap Parts.lua: the Q
 -- anyway once two players agree.
 ----------------------------------------------------------------------
 local VQ = VoidQuest
-if not VQ.ForeverQuests then return end   -- WoW Forever only
+if not mapNS.Quests then return end   -- WoW Forever only
 
 local E = {}
 VQ.EscortWatch = E
@@ -58,7 +59,7 @@ end
 
 -- shipped list, or two players' proof (or your own)
 function E:IsEscort(qid)
-    if VQ.ForeverEscort and VQ.ForeverEscort[qid] then return true end
+    if mapNS.Escort and mapNS.Escort[qid] then return true end
     local v = VQ.Share and VQ.Share.FactValue and VQ.Share:FactValue(qid, "e")
     return v == "1"
 end
@@ -104,10 +105,10 @@ local function candidates()
         local s = F:Spot(qid)
         if s and s.m == here and F:Status(qid) == "open" then list[#list + 1] = { q = qid, s = s } end
     end
-    for qid in pairs(VQ.ForeverEscort or {}) do consider(qid) end
+    for qid in pairs(mapNS.Escort or {}) do consider(qid) end
     local f = VoidMapQuestDB and VoidMapQuestDB.facts
     for qid in pairs(f and f.own or {}) do
-        if not (VQ.ForeverEscort and VQ.ForeverEscort[qid]) and E:IsEscort(qid) then consider(qid) end
+        if not (mapNS.Escort and mapNS.Escort[qid]) and E:IsEscort(qid) then consider(qid) end
     end
     return list
 end
@@ -182,7 +183,7 @@ local function checkFailed()
         if failed(qid) then
             taken[qid] = nil
             local isTimed = timed(qid)
-            log("fail", qid, { timed = isTimed or nil, listed = (VQ.ForeverEscort and VQ.ForeverEscort[qid]) and true or nil })
+            log("fail", qid, { timed = isTimed or nil, listed = (mapNS.Escort and mapNS.Escort[qid]) and true or nil })
             if not isTimed then share(qid, "e", "1") end
         elseif not safe(C_QuestLog.GetLogIndexForQuestID, qid) then
             taken[qid] = nil   -- abandoned or turned in
@@ -200,15 +201,15 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3)
         C_Timer.NewTicker(TICK, function() pcall(tick) end)
         -- escorts already in the log (a /reload mid-escort) are watched too
         C_Timer.After(5, function()
-            for qid in pairs(VQ.ForeverQuests) do
+            for qid in pairs(mapNS.Quests) do
                 if E:IsEscort(qid) and safe(C_QuestLog.GetLogIndexForQuestID, qid) then taken[qid] = true end
             end
         end)
     elseif event == "QUEST_ACCEPT_CONFIRM" then
         -- arg1 = the group member's name (not kept), arg2 = title, arg3 = questID
         local qid = tonumber(a3)
-        if qid and VQ.ForeverQuests[qid] then
-            log("start", qid, { listed = (VQ.ForeverEscort and VQ.ForeverEscort[qid]) and true or nil })
+        if qid and mapNS.Quests[qid] then
+            log("start", qid, { listed = (mapNS.Escort and mapNS.Escort[qid]) and true or nil })
             share(qid, "e", "1")
         end
     elseif event == "QUEST_ACCEPTED" then

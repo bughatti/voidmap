@@ -13,7 +13,7 @@ local _, ns = ...
 local M = ns.M
 local U = ns.UI
 local Q = {}
-ns.Quests = Q
+ns.QuestList = Q
 
 local ROW_H = 18
 local panel, rows, offset, entries = nil, {}, 0, {}
@@ -98,9 +98,9 @@ local function showTooltip(row)
         end
     end
     if C_QuestLog.IsComplete(e.qid) then GameTooltip:AddLine("Ready to turn in.", 0.3, 1, 0.3) end
-    if e.here then GameTooltip:AddLine("On the map you're looking at (the dot).", 0, 0.78, 1) end
+    if e.here then GameTooltip:AddLine("On the map you're looking at (the dot).", 0.56, 0.84, 1) end
     GameTooltip:AddLine(" ")
-    GameTooltip:AddLine("Click: read the whole quest and see its map", 0, 0.78, 1)
+    GameTooltip:AddLine("Click: read the whole quest and see its map", 0.56, 0.84, 1)
     GameTooltip:AddLine("Ctrl-click: track it · Shift-click: link in chat · Right-click: stop tracking", 0.55, 0.55, 0.6, true)
     GameTooltip:Show()
     if W.SetHighlightedQuestID then W:SetHighlightedQuestID(e.qid) end
@@ -217,9 +217,7 @@ M:OnReady(function()
     W = WorldMapFrame
     panel = CreateFrame("Frame", nil, W)
     panel:SetFrameLevel(W.ScrollContainer:GetFrameLevel() + 20)
-    U.Fill(panel, U.BAR[1], U.BAR[2], U.BAR[3], 1):SetAllPoints()
-    local edge = U.Fill(panel, U.A[1], U.A[2], U.A[3], 0.35, "BORDER")
-    edge:SetPoint("TOPLEFT"); edge:SetPoint("BOTTOMLEFT"); edge:SetWidth(1)
+    U.Card(panel)
     panel.head = U.Text(panel, 12, "OUTLINE")
     panel.head:SetPoint("TOPLEFT", 10, -7)
     panel.head:SetTextColor(U.A[1], U.A[2], U.A[3])

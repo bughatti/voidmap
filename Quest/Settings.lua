@@ -180,7 +180,7 @@ end
 
 local function header(f, x, y, text)
     local fs = f:CreateFontString(nil, "OVERLAY"); VQ:SetFont(fs, 12, "OUTLINE")
-    fs:SetPoint("TOPLEFT", x, y); fs:SetText("|cff00c7ff" .. text .. "|r")
+    fs:SetPoint("TOPLEFT", x, y); fs:SetText("|cff8fd6ff" .. text .. "|r")
     local ln = f:CreateTexture(nil, "ARTWORK"); ln:SetColorTexture(0.3, 0.6, 0.9, 0.4)
     ln:SetPoint("TOPLEFT", fs, "BOTTOMLEFT", 0, -2); ln:SetSize(330, 1)
 end
@@ -198,7 +198,7 @@ function mod:EnsurePanel()
     VQ:CreateBackdrop(f, 0.96)
 
     local title = f:CreateFontString(nil, "OVERLAY"); VQ:SetFont(title, 15, "OUTLINE")
-    title:SetPoint("TOP", 0, -10); title:SetText("|cff00c7ffVoidQuest|r Settings")
+    title:SetPoint("TOP", 0, -10); title:SetText("|cff8fd6ffVoidQuest|r Settings")
     local close = CreateFrame("Button", nil, f, "UIPanelCloseButton"); close:SetPoint("TOPRIGHT", 2, 2)
 
     local x, y = 16, -42
@@ -222,7 +222,7 @@ function mod:EnsurePanel()
         makeCheck(f, x, y, "Record the mobs you see", "mobAtlas", "Keeps every mob you see or kill: name, level, where (where you stood closest to it), and your kills. Stays on your computer; /vq atlas shows it. Used to check quest data."); y = y - 24
     end
     -- WoW Forever has its own tier (foreverDensity, Chains.lua C:InScope)
-    makeSegment(f, x, y, "Density", VQ.ForeverQuests and "foreverDensity" or "density", { { val = "min", text = "Min" }, { val = "mid", text = "Mid" }, { val = "max", text = "Max" } }); y = y - 26
+    makeSegment(f, x, y, "Density", ns.Quests and "foreverDensity" or "density", { { val = "min", text = "Min" }, { val = "mid", text = "Mid" }, { val = "max", text = "Max" } }); y = y - 26
     makeSegment(f, x, y, "Zone order", "zoneOrder", { { val = "nearest", text = "Nearest" }, { val = "grouped", text = "Grouped" } }); y = y - 28
     local csb = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     csb:SetSize(220, 20); csb:SetPoint("TOPLEFT", x, y); csb:SetText("Select campaign to follow..."); fitButton(csb, 220)
@@ -267,7 +267,18 @@ function mod:EnsurePanel()
             tip(cb, LH.LABEL, LH.TIP)
             f._sync[#f._sync + 1] = function() cb:SetChecked(LH.On()) end
             y = y - 24
-            f:SetHeight(946)
+            if LH.AfkOn then   -- only while away (AFK), 12-30
+                local ab = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+                ab:SetSize(24, 24); ab:SetPoint("TOPLEFT", x, y)
+                ab.text = ab:CreateFontString(nil, "OVERLAY"); VQ:SetFont(ab.text, 11)
+                ab.text:SetPoint("LEFT", ab, "RIGHT", 2, 0); ab.text:SetText("Help only while I'm away (AFK)")
+                ab:SetChecked(LH.AfkOn())
+                ab:SetScript("OnClick", function(s) LH.SetAfk(s:GetChecked() and true or false) end)
+                tip(ab, "Help only while I'm away (AFK)", "Help others change layer only while you're away (AFK). Off: whenever you're solo and out of combat.")
+                f._sync[#f._sync + 1] = function() ab:SetChecked(LH.AfkOn()) end
+                y = y - 24
+            end
+            f:SetHeight(970)
         end
     end
 

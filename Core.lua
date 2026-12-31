@@ -33,7 +33,7 @@ ns.CharSettings.Register(ADDON, "VoidMapDB", { "config" }, { "config.geo" })
 function M:Config() return VoidMapDB.config end
 
 function M:Print(msg)
-    DEFAULT_CHAT_FRAME:AddMessage("|cff00c7ff[VoidMap]|r " .. tostring(msg))
+    DEFAULT_CHAT_FRAME:AddMessage("|cff8fd6ff[VoidMap]|r " .. tostring(msg))
 end
 
 local readyFns = {}

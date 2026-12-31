@@ -1,4 +1,5 @@
 if (select(2, ...) or {}).questOff then return end   -- VoidMap Parts.lua: the Quest guide part is off, or the old full VoidQuest still runs it
+local mapNS = select(2, ...) or {}   -- VoidMap's namespace: its data layer (ns.Quests ...; merge stage 4)
 ----------------------------------------------------------------------
 -- VoidQuest — companion quests (WoW Forever): for a quest in your log, the quests you haven't
 -- picked up yet that go with it (the user, 2026-11-15: "companion quests for quests you may
@@ -132,7 +133,7 @@ function C:For(a)
     local F = VQ.Forever
     local out = {}
     cache[a] = out
-    if not (F and VQ.ForeverQuests and VQ.ForeverQuests[a]) then return out end
+    if not (F and mapNS.Quests and mapNS.Quests[a]) then return out end
     local wa = work(a)
     if not wa.anyKey then return out end   -- no mobs / objects known for it: nothing to match
     local pm, px, py = playerPos()
@@ -204,7 +205,7 @@ end
 local function title(q)
     local t = safe(C_QuestLog.GetTitleForQuestID, q)
     if type(t) == "string" and not secret(t) and t ~= "" then return t end
-    local r = VQ.ForeverQuests and VQ.ForeverQuests[q]
+    local r = mapNS.Quests and mapNS.Quests[q]
     return r and r[1] or ("quest " .. q)
 end
 

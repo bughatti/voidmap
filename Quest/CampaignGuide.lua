@@ -811,6 +811,7 @@ function mod:SetOurWaypoint(m, x, y, qid)
     end
     -- SetUserWaypoint returns nothing, so success = the call didn't error. (It used to be
     -- judged by its return value, which is always nil: the arrow never switched on.)
+    if ns.Way then ns.Way:Mark("quest", m, x, y, false) end   -- (VoidMap's one arrow owner, 12-26: the guide's own steps)
     self._settingTrack = true
     local ok = pcall(C_Map.SetUserWaypoint, UiMapPoint.CreateFromCoordinates(m, x, y))
     if ok and VQ:Get("superTrack") and C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then
@@ -975,6 +976,15 @@ function mod:OnTrackChanged(deferred)
         if self.Refresh then self:Refresh() end   -- (now, not on the next event)
         return
     end
+    -- another VoidMap part is guiding (a GPS route, a dungeon entrance, Explore): not "your own pin". Wait quietly and
+    -- pick up the steps when it ends (the user 12-26: the parts must work together; it used to say "you set your own pin")
+    local who = ns.Way and ns.Way:OwnerNow()
+    if who and who ~= "quest" then
+        TrackNote("yield-" .. tostring(who), t == qType and safe(C_SuperTrack.GetSuperTrackedQuestID) or ("type" .. tostring(t)))
+        self._manual, self._heldType = true, t
+        self._wp = nil
+        return
+    end
     TrackNote("manual-hold", t == qType and safe(C_SuperTrack.GetSuperTrackedQuestID) or ("type" .. tostring(t)))
     -- the game pointing you at your corpse isn't "your own pin": held all the same, quietly (it clears when you're back)
     local corpse = Enum and Enum.SuperTrackingType and t == Enum.SuperTrackingType.Corpse
@@ -1033,6 +1043,50 @@ local function NameMatch(a, b)
     return a:find(b, 1, true) or b:find(a, 1, true)
 end
 
+-- Learned entrances: VoidMap's ONE store, VoidMapDungeonDB.entranceSpots[instance name] = { map, x, y, t, by }
+-- (merge stage 4, learned data, 12-28; the quest guide kept its own VoidMapQuestDB.entrances[instance map] until then).
+-- The dungeon guide's walk-in rule writes by = nil (its own, strict, shared with other players); the quest guide's
+-- world-change rule writes by = "quest" (never shared, never over a dungeon-guide spot). Both parts read every one.
+local function entranceSpots()
+    VoidMapDungeonDB = VoidMapDungeonDB or {}
+    local s = VoidMapDungeonDB.entranceSpots or {}
+    VoidMapDungeonDB.entranceSpots = s
+    -- once: the quest guide's old list, by instance map -> by its name (the old table is kept, only no longer used)
+    local q = VoidMapQuestDB
+    if q and type(q.entrances) == "table" and not q.entrancesMoved then
+        for inst, l in pairs(q.entrances) do
+            local mi = type(inst) == "number" and safe(C_Map.GetMapInfo, inst)
+            local name = mi and mi.name
+            if type(name) == "string" and name ~= "" and type(l) == "table" and l.m and l.x and l.y and not s[name] then
+                s[name] = { map = l.m, x = l.x, y = l.y, t = 0, by = "quest" }
+            end
+        end
+        q.entrancesMoved = true
+    end
+    return s
+end
+local function learnedEntrance(iname)
+    if type(iname) ~= "string" then return nil end
+    local s = entranceSpots()
+    local e = s[iname]
+    if not e then
+        for name, v in pairs(s) do
+            if NormName(name) == NormName(iname) then e = v; break end
+        end
+    end
+    if e and e.map and e.x and e.y then return e end
+end
+local function noteEntrance(inst, o)
+    local mi = inst and safe(C_Map.GetMapInfo, inst)
+    local name = mi and mi.name
+    if type(name) ~= "string" or name == "" then return end
+    local s = entranceSpots()
+    local old = s[name]
+    if old and old.by ~= "quest" then return end   -- the dungeon guide's own (walked-in) spot stays
+    s[name] = { map = o.m, x = o.x, y = o.y, t = time(), by = "quest" }
+end
+
+
 -- Ways in that the map doesn't mark and the game doesn't show as a crossing (walking in
 -- stays on the zone map, same world, so nothing can be learned). Spots stood on in game.
 -- Vaults of Atal'Utek: its own map is in another coordinate space, so its place on the
@@ -1044,7 +1098,7 @@ local KNOWN_WAYS_IN = {
 
 -- An instance's entrance: a delve / area POI (tracked like a click on the map), or a
 -- dungeon entrance, matched by name on the maps around it. Else the spot this account
--- last walked in from (learned on entry, VoidMapQuestDB.entrances).
+-- last walked in from (learned on entry; VoidMap's one store, VoidMapDungeonDB.entranceSpots, since 12-28).
 function mod:InstanceEntrance(inst, iname)
     local maps, mi = {}, safe(C_Map.GetMapInfo, inst)
     local p = mi and mi.parentMapID
@@ -1071,8 +1125,8 @@ function mod:InstanceEntrance(inst, iname)
             if x and NameMatch(e.name, iname) then return { m = m, x = x, y = y, name = e.name } end
         end
     end
-    local l = VoidMapQuestDB and VoidMapQuestDB.entrances and VoidMapQuestDB.entrances[inst]
-    if l then return { m = l.m, x = l.x, y = l.y, name = iname, learned = true } end
+    local l = learnedEntrance(iname)
+    if l then return { m = l.map, x = l.x, y = l.y, name = iname, learned = true } end
     for _, s in ipairs(KNOWN_WAYS_IN) do
         if NameMatch(iname, s.name) then return { m = s.m, x = s.x, y = s.y, name = s.name .. " " .. s.note } end
     end
@@ -1179,6 +1233,7 @@ function mod:PinForPlayer(m, x, y, label)
         VQ:Print(("can't pin %s: %s."):format(label, px or "the game won't take a map pin there"))
         return false
     end
+    if ns.Way then ns.Way:Mark("quest", pm, px, py, true) end   -- (one arrow owner: a pin you asked the guide for)
     if not (pcall(C_Map.SetUserWaypoint, UiMapPoint.CreateFromCoordinates(pm, px, py)) and safe(C_Map.HasUserWaypoint)) then
         VQ:Print(("can't pin %s: the game refused the map pin."):format(label))
         return false
@@ -1277,6 +1332,7 @@ function mod:PointAtInstance(qid, iq)
         local tm, tx, ty = e.m, e.x, e.y
         hop = ns.Route and ns.Route:Hop(tm, tx, ty)
         if hop then tm, tx, ty = hop.map, hop.x, hop.y end
+        if ns.Way then ns.Way:Mark("quest", tm, tx, ty, false) end   -- (one arrow owner: the guide's way into an instance)
         ok = pcall(C_Map.SetUserWaypoint, UiMapPoint.CreateFromCoordinates(tm, tx, ty))
         if ok and C_SuperTrack.SetSuperTrackedUserWaypoint then pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true) end
         kind = ok and "wp" or nil
@@ -1379,12 +1435,13 @@ C_Timer.NewTicker(2, function()
     local o = mod._lastOut
     local teleported = mod._castAt and GetTime() - mod._castAt < 30
     if o and o.w and w and o.w ~= w and GetTime() - o.t < 10 and not teleported and VoidMapQuestDB then
-        VoidMapQuestDB.entrances = VoidMapQuestDB.entrances or {}
+        -- a WORLD change (a portal): the maps walked up are all the new world's, up to its own zone (Vaults of Atal'Utek),
+        -- never the outdoor zone you came from (another world); PinnableSpot asks for them by name ("way into ...")
         local a = m
         for _ = 1, 4 do
             local mi = safe(C_Map.GetMapInfo, a)
             if not mi or (mi.mapType or 0) < ZONE_MAP then break end
-            VoidMapQuestDB.entrances[a] = { m = o.m, x = o.x, y = o.y }
+            noteEntrance(a, o)
             if mi.mapType == ZONE_MAP then break end
             a = mi.parentMapID
         end
@@ -1409,8 +1466,7 @@ function mod:LearnEntrance()
     local imi = safe(C_Map.GetMapInfo, inst)
     local zi, zo = zoneOf(imi and imi.parentMapID), zoneOf(o.m)
     if not (zi and zo and zi == zo) then return end
-    VoidMapQuestDB.entrances = VoidMapQuestDB.entrances or {}
-    VoidMapQuestDB.entrances[inst] = { m = o.m, x = o.x, y = o.y }
+    noteEntrance(inst, o)
 end
 
 -- Entering an instance: drop the arrow WE set to an outside quest (a quest with its
@@ -1656,21 +1712,26 @@ function mod:Waypoint(step, ql)
     self:ClearOurWaypoint()   -- couldn't resolve a giver -> make sure no stale pin lingers
 end
 
+-- the step's word. "Do", not "Complete": "Complete: <quest>" read as "it IS complete" on a quest still 0/1 (the
+-- user 12-28, Hidden Enemies). A turn-in step only comes once the game says the quest is finished.
+local VERB = { pickup = "Pick up", progress = "Do", turnin = "Turn in" }
+
 -- Text summary (v1 display -- panel integration comes next).
 function mod:Describe()
     local g = self:Compute()
     if not g then return "|cffff5555No active campaign found.|r" end
     local lines = {}
-    lines[#lines+1] = ("|cff00c7ff%s|r"):format(g.campName or "Campaign")
+    lines[#lines+1] = ("|cff8fd6ff%s|r"):format(g.campName or "Campaign")
     lines[#lines+1] = ("Chapter: |cffffd200%s|r"):format(g.chapter or "?")
     if g.step then
-        local verb = ({ pickup = "Pick up", progress = "Complete", turnin = "Turn in" })[g.step.status] or "Do"
+        local verb = VERB[g.step.status] or "Do"
+        local col = g.step.status == "turnin" and "55ff55" or "ffd100"   -- green only once it's done (Void colours)
         if g.step.nextChapter then
-            lines[#lines+1] = ("|cffffd200Next chapter|r  %s: |cff55ff55%s|r"):format(
-                verb, g.step.title or ("quest " .. g.step.qid))
+            lines[#lines+1] = ("|cffffd200Next chapter|r  %s: |cff%s%s|r"):format(
+                verb, col, g.step.title or ("quest " .. g.step.qid))
         else
-            lines[#lines+1] = ("Step %d/%d  %s: |cff55ff55%s|r"):format(
-                g.step.idx, g.step.total, verb, g.step.title or ("quest " .. g.step.qid))
+            lines[#lines+1] = ("Step %d/%d  %s: |cff%s%s|r"):format(
+                g.step.idx, g.step.total, verb, col, g.step.title or ("quest " .. g.step.qid))
         end
         local mapID, x, y, srcName = self:Waypoint(g.step, g.ql)
         if mapID then
@@ -1729,7 +1790,7 @@ local DENSITY_LABEL = { min = "Min (story)", mid = "Mid (+side stories)", max = 
 
 -- WoW Forever keeps its own tier (Chains.lua C:InScope; default Max): density did nothing
 -- there before 0.3.2, so a shared "min" default would have hidden most quests overnight.
-local function DensityKey() return VQ.ForeverQuests and "foreverDensity" or "density" end
+local function DensityKey() return ns.Quests and "foreverDensity" or "density" end
 mod.DensityKey = DensityKey
 function mod:Density() return VQ:Get(DensityKey()) end
 function mod:SetDensity(d)
@@ -1833,7 +1894,7 @@ end
 function mod:AtMaxLevel()
     -- the fallback cap is 60 on WoW Forever, not Midnight's 90 (Forever audit, 2026-11-10)
     local maxLvl = (GetMaxLevelForPlayerExpansion and GetMaxLevelForPlayerExpansion())
-        or (VQ.ForeverQuests and 60) or 90
+        or (ns.Quests and 60) or 90
     return (UnitLevel("player") or 0) >= maxLvl
 end
 
@@ -2576,8 +2637,6 @@ end
 ----------------------------------------------------------------------
 -- Persistent auto-advancing panel
 ----------------------------------------------------------------------
-local VERB = { pickup = "Pick up", progress = "Complete", turnin = "Turn in" }
-
 function mod:EnsurePanel()
     if self.frame then return self.frame end
     local f = CreateFrame("Frame", "VoidQuestGuidePanel", UIParent, "BackdropTemplate")
@@ -2595,6 +2654,17 @@ function mod:EnsurePanel()
         local a, _, r, x, y = s:GetPoint()
         VoidMapQuestDB.guidePoint = { a, x, y, r }
     end)
+    -- Ctrl + Alt + mouse wheel resizes it (12-27): the same size as the Scale slider (panelScale, 0.7-1.6), its spot
+    -- saved again its own way
+    if ns.MoveSize then
+        ns.MoveSize(f, { db = function() return VoidMapQuestDB end, key = "guidePanel",
+            scale = { get = function() return VQ:Get("panelScale") or 1 end,
+                set = function(s) VQ:Set("panelScale", s or 1) end, min = 0.7, max = 1.6 },
+            onSized = function(s)
+                local a, _, r, x, y = s:GetPoint()
+                VoidMapQuestDB.guidePoint = { a, x, y, r }
+            end })
+    end
     VQ:CreateBackdrop(f, 0.9)
     -- Resize: drag the grip in the bottom-right corner (the player, 2026-11-05: "drag the
     -- box to make it bigger"). Width and height are saved (panelWidth / panelHeight; the
@@ -2675,7 +2745,7 @@ function mod:EnsurePanel()
         b.text:SetPoint("LEFT", 0, 0)
         b.line = b:CreateTexture(nil, "OVERLAY"); b.line:SetHeight(1)
         b.line:SetPoint("BOTTOMLEFT", 0, 0); b.line:SetPoint("BOTTOMRIGHT", 0, 0)
-        b.line:SetColorTexture(0, 0.78, 1, 0.9)
+        b.line:SetColorTexture(0.56, 0.84, 1, 0.9)
         b:SetScript("OnClick", function() mod:SetQuestTab(key) end)
         b:Hide()
         return b
@@ -2732,7 +2802,7 @@ function mod:EnsurePanel()
     f.densityBtn:SetScript("OnEnter", function(s)
         GameTooltip:SetOwner(s, "ANCHOR_LEFT")
         GameTooltip:AddLine("Quest density (click to cycle)")
-        if VQ.ForeverQuests then
+        if ns.Quests then
             -- WoW Forever: which quests the guide and the map's "!" suggest (Chains.lua)
             GameTooltip:AddLine("Min = important quests: dungeon, elite and class quests, blue rewards, and chains that lead to them", .7, .7, .7, true)
             GameTooltip:AddLine("Mid = + every quest on a known chain", .7, .7, .7)
@@ -2767,7 +2837,7 @@ function mod:EnsurePanel()
     f.zoneBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
     -- WoW Forever: no Chromie / expansion coach there; the button opens the zone's full
     -- quest list instead (ForeverZone.lua)
-    if VQ.ForeverQuests and VQ.Forever then
+    if ns.Quests and VQ.Forever then
         f.zoneBtn:SetText("Zone")
         f.zoneBtn:SetScript("OnClick", function() VQ.Forever:Toggle() end)
         f.zoneBtn:SetScript("OnEnter", function(s)
@@ -3186,7 +3256,7 @@ do
     if not next(DUNGEON_TAGS) then DUNGEON_TAGS = { [81] = true, [62] = true, [88] = true, [89] = true } end
 end
 function mod:IsDungeonQuest(qid)
-    local fq = VQ.ForeverQuests and VQ.ForeverQuests[qid]
+    local fq = ns.Quests and ns.Quests[qid]
     if fq then return (fq[6] or ""):find("[DR]") ~= nil end
     local info = safe(C_QuestLog.GetQuestTagInfo, qid)
     if info and info.tagID and DUNGEON_TAGS[info.tagID] then return true end
@@ -3552,7 +3622,7 @@ local function LevelTag(qid)
     if VQ:Get("questLevels") == false then return "" end
     local _, lvl = LevelColor(qid)
     if not lvl then return "" end
-    local r = VQ.ForeverQuests and VQ.ForeverQuests[qid]
+    local r = ns.Quests and ns.Quests[qid]
     local f = r and r[6] or ""
     local mark = (f:find("R") and "R") or (f:find("D") and "D") or (f:find("E") and "+") or ""
     return ("[%d%s] "):format(lvl, mark)
@@ -3835,7 +3905,7 @@ function mod:GuideToQuest(qid)
     local t = gps() and QuestTarget(qid)
     if not t then return false end
     local title = safe(C_QuestLog.GetTitleForQuestID, qid) or ("quest " .. tostring(qid))
-    return VoidGPS:RouteTo({ name = title, sub = t.why, map = t.map, x = t.x, y = t.y }) and true or false
+    return (ns.Way:Go({ name = title, sub = t.why, map = t.map, x = t.x, y = t.y }, { owner = "quest", gps = "prefer" }))   -- (one arrow owner)
 end
 
 -- A quest's tooltip plus who in your group is on it.
@@ -4203,7 +4273,7 @@ function mod:RenderQuestList(f, popH)
     local scen = self:ScenarioEntry()
     local recipes = self:TrackedRecipes()
     local tracked = safe(C_SuperTrack.GetSuperTrackedQuestID)
-    f.camp:SetText(("|cff00c7ffMy Quests|r |cff888888(%d)|r"):format(#quests + (scen and 1 or 0) + #recipes)); mod:FitHeader(f)   -- the title comes first
+    f.camp:SetText(("|cff8fd6ffMy Quests|r |cff888888(%d)|r"):format(#quests + (scen and 1 or 0) + #recipes)); mod:FitHeader(f)   -- the title comes first
     local ROWH, top = 26, -28 - popH
     -- fixed height (panelHeight): in-area events / WQs / bonus objectives and this zone's
     -- quests; other zones' quests (tagged with their zone) only when this zone has none;
@@ -4226,7 +4296,7 @@ function mod:RenderQuestList(f, popH)
         quests = {}
         local name = GetInstanceInfo and GetInstanceInfo()
         noneHere = type(name) == "string" and name ~= "" and name or "this dungeon"
-        f.camp:SetText(("|cff00c7ff%s|r |cff888888no quests of yours here|r"):format(noneHere)); mod:FitHeader(f)
+        f.camp:SetText(("|cff8fd6ff%s|r |cff888888no quests of yours here|r"):format(noneHere)); mod:FitHeader(f)
     else
         for _, qid in ipairs(elsewhere) do zoneTag[qid] = (QuestZone(qid)) end
         quests = elsewhere
@@ -4623,7 +4693,7 @@ function mod:Refresh()
         -- No campaign AND no quests at all. Show the box (with its buttons) so you can reach
         -- the campaign selector -- hiding it entirely left no way to pick one.
         self:SetStepMode(f, popH)
-        f.camp:SetText("|cff00c7ffVoidQuest|r"); mod:FitHeader(f)   -- the title comes first
+        f.camp:SetText("|cff8fd6ffVoidQuest|r"); mod:FitHeader(f)   -- the title comes first
         f.chapter:SetText("No campaign or quests on this character")
         f.step:SetText("|cffffd200Click the gear (top-right) or 'Lines'|r")
         f.obj:SetText("|cff888888then Select campaign -- or pick up a quest.|r")
@@ -4649,7 +4719,7 @@ function mod:Refresh()
     end
     self:SetStepMode(f, popH)   -- campaign mode: single-step widgets
     local g = r.g
-    f.camp:SetText("|cff00c7ff" .. (g.campName or "Campaign") .. "|r"); mod:FitHeader(f)   -- the title comes first
+    f.camp:SetText("|cff8fd6ff" .. (g.campName or "Campaign") .. "|r"); mod:FitHeader(f)   -- the title comes first
     f.chapter:SetText((self:ArrowOn() and "" or "|cffff5555[arrow off -- world map button]|r ") .. (g.chapter or ""))
     -- WoW Forever's zone guide: Zones | Dungeons tabs instead of the chapter line
     -- (an arrow-off warning keeps the chapter line, so it can't go unseen)
@@ -4669,14 +4739,17 @@ function mod:Refresh()
             safe(C_QuestLog.RequestLoadQuestByID, step.qid)
             C_Timer.After(1.5, function() self._titleNudge = nil; self:Refresh() end)
         end
+        -- the quest's name: green only once it's done and waits for its turn-in; gold (your action) before that.
+        -- (It said "Complete: <quest>" in green for a quest still 0/1, read as "it's complete": the user 12-28.)
+        local col = step.status == "turnin" and "55ff55" or "ffd100"
         if step.zone then
-            f.step:SetText(("|cff88ccffZone|r  %s: |cff55ff55%s|r"):format(verb, name))
+            f.step:SetText(("|cff88ccffZone|r  %s: |cff%s%s|r"):format(verb, col, name))
         elseif step.nextChapter then
-            f.step:SetText(("|cffffd200Next chapter|r  %s: |cff55ff55%s|r"):format(verb, name))
+            f.step:SetText(("|cffffd200Next chapter|r  %s: |cff%s%s|r"):format(verb, col, name))
         elseif (step.idx or 0) > 0 and (step.total or 0) > 0 then
-            f.step:SetText(("%d/%d  %s: |cff55ff55%s|r"):format(step.idx, step.total, verb, name))
+            f.step:SetText(("%d/%d  %s: |cff%s%s|r"):format(step.idx, step.total, verb, col, name))
         else
-            f.step:SetText(("%s: |cff55ff55%s|r"):format(verb, name))   -- discovery pickup, no chain index
+            f.step:SetText(("%s: |cff%s%s|r"):format(verb, col, name))   -- discovery pickup, no chain index
         end
         self:StepBadges(f, step.qid)   -- group count, players here, "S" share (like the lines below)
 
@@ -4772,10 +4845,11 @@ function mod:Refresh()
         if step.status ~= "pickup" then
             local hw = VQ.ForeverHow and VQ.ForeverHow[step.qid]
             local bits = {}
+            if hw and hw.t then bits[#bits + 1] = "|cff8fd6ffHow:|r |cffffffff" .. hw.t .. "|r|cffd0d0d0" end   -- (vq-how t, 12-28)
             if hw and hw.f then bits[#bits + 1] = "From: " .. hw.f end
             if hw and hw.a then bits[#bits + 1] = "|cffff8800Do it alone: leave your group|r" end
             if step.status == "progress" and taker then bits[#bits + 1] = "Then: " .. taker end
-            local nt = hw and hw.n and VQ.ForeverQuests and VQ.ForeverQuests[hw.n]
+            local nt = hw and hw.n and ns.Quests and ns.Quests[hw.n]
             if type(nt) == "table" and type(nt[1]) == "string" then bits[#bits + 1] = "Next: " .. nt[1] end
             if #bits > 0 then obj = obj .. (obj ~= "" and "\n" or "") .. "|cffd0d0d0" .. table.concat(bits, " · ") .. "|r" end
         end
@@ -4873,7 +4947,7 @@ function mod:Refresh()
         -- one big-XP offer anywhere on the continent (dungeon quest, special quest): worth
         -- a trip even from another zone. Mid/Max or level-gated, below max level.
         -- (not on WoW Forever: it runs on quest lines, which Forever has none of)
-        local big = not VQ.ForeverQuests and (r.levelGate or r.density ~= "min") and self:BigXPOffer()
+        local big = not ns.Quests and (r.levelGate or r.density ~= "min") and self:BigXPOffer()
         if big and big.qid ~= step.qid and not (meta and big.qid == meta.qid) then
             self._big = big
             local mi = safe(C_Map.GetMapInfo, big.map)
@@ -4974,7 +5048,7 @@ function mod:EnsurePicker()
     local close = CreateFrame("Button", nil, p, "UIPanelCloseButton"); close:SetPoint("TOPRIGHT", 2, 2)
     -- Campaign focus: lock to ONE campaign (or Auto). Buttons built in RefreshPicker.
     p.campLabel = p:CreateFontString(nil, "OVERLAY"); VQ:SetFont(p.campLabel, 10, "OUTLINE")
-    p.campLabel:SetPoint("TOPLEFT", 12, -28); p.campLabel:SetText("|cff00c7ffCampaign:|r")
+    p.campLabel:SetPoint("TOPLEFT", 12, -28); p.campLabel:SetText("|cff8fd6ffCampaign:|r")
     p.campHolder = CreateFrame("Frame", nil, p); p.campHolder:SetPoint("TOPLEFT", 12, -42); p.campHolder:SetSize(296, 44)
     p.campBtns = {}
     -- density hint + quest-line checkboxes
@@ -5001,7 +5075,7 @@ function mod:RefreshPicker()
         local camps = self:SelectableCampaigns()
         lockedName = (camps[locked] and camps[locked].name) or ("Campaign " .. locked)
     end
-    p.campLabel:SetText(("|cff00c7ffCampaign:|r |cff55ff55%s|r"):format(lockedName))
+    p.campLabel:SetText(("|cff8fd6ffCampaign:|r |cff55ff55%s|r"):format(lockedName))
     local sb = p.campBtns[1]
     if not sb then
         sb = CreateFrame("Button", nil, p.campHolder, "UIPanelButtonTemplate")
@@ -5048,7 +5122,7 @@ function mod:RefreshPicker()
             p.rows[i] = row
         end
         row.qlID = q.questLineID
-        local tag = q.isCampaign and " |cff00c7ff[campaign]|r" or (q.isImportant and " |cffffd200[important]|r" or "")
+        local tag = q.isCampaign and " |cff8fd6ff[campaign]|r" or (q.isImportant and " |cffffd200[important]|r" or "")
         row.label:SetText((q.questLineName or ("line " .. q.questLineID)) .. tag)
         row:SetChecked(self:InScope(q))
         row:Show()
@@ -5160,7 +5234,7 @@ function mod:RefreshCampaignSelect()
         if e then
             if e.header then
                 row:SetEnabled(false); row:SetScript("OnClick", nil)
-                row:SetText("|cff00c7ff" .. e.text .. "|r")
+                row:SetText("|cff8fd6ff" .. e.text .. "|r")
             else
                 row:SetEnabled(true)
                 row:SetText(((e.id == locked) and "|cff55ff55> |r" or "") .. e.text)
@@ -5255,7 +5329,7 @@ function mod:RefreshQuestLog()
         if e then
             if e.header then
                 row:SetEnabled(false); row:SetScript("OnClick", nil)
-                row:SetText("|cff00c7ff" .. e.text .. "|r")
+                row:SetText("|cff8fd6ff" .. e.text .. "|r")
             else
                 row:SetEnabled(true)
                 local q = e.q
@@ -5373,7 +5447,7 @@ do
         -- quest lines: none on WoW Forever (GetAvailableQuestLines gives nothing for Classic quests), yet the event fired
         -- ~1,000 times a session there (counted 2026-11-25): ignored on Forever; on retail one redraw per 5 s at most
         if event == "QUESTLINE_UPDATE" then
-            if VQ.ForeverQuests then return end
+            if ns.Quests then return end
             if not qlu then qlu = C_Timer.NewTimer(5, function() qlu = nil; queue() end) end
             return
         end
@@ -5556,14 +5630,17 @@ do
         end
         VoidMapQuestDB.npcs[qid] = e
     end
-    af:SetScript("OnEvent", function(_, event)
+    af:SetScript("OnEvent", function(_, event, startItem)
         if event == "GOSSIP_SHOW" then
             for _, q in ipairs(safe(C_GossipInfo.GetAvailableQuests) or {}) do remember(q.questID, "giver") end
             for _, q in ipairs(safe(C_GossipInfo.GetActiveQuests) or {}) do
                 if q.isComplete then remember(q.questID, "turnin") end
             end
         elseif event == "QUEST_DETAIL" then
-            remember(safe(GetQuestID), "giver")
+            -- opened from an item in your bags (QUEST_DETAIL names it, 12-26): the window shows the ITEM's name, which
+            -- is no giver (Burning Shadows: "Eye of Burning Shadow" was saved as one and shipped as an object start)
+            local fromItem = type(startItem) == "number" and not (issecretvalue and issecretvalue(startItem)) and startItem > 0
+            if not fromItem then remember(safe(GetQuestID), "giver") end
         elseif event == "QUEST_COMPLETE" or event == "QUEST_PROGRESS" then
             remember(safe(GetQuestID), "turnin", event == "QUEST_COMPLETE")
         end

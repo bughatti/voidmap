@@ -621,7 +621,7 @@ function mod:RenderStrip(f, top)
     local w = math.max(100, (f:GetWidth() or 300) - 16)
     c:SetWidth(w); c.title:SetWidth(w); c.detail:SetWidth(w)
     -- an offer (a quest not taken yet) in white, so it never looks like a quest in your log (green)
-    c.title:SetText(("|cff00c7ff%s|r %s%s|r"):format(s.head or ("Step %d of 4:"):format(s.n),
+    c.title:SetText(("|cff8fd6ff%s|r %s%s|r"):format(s.head or ("Step %d of 4:"):format(s.n),
         s.offer and "|cffe8e8ec" or "|cff55ff55", s.title))
     -- once a zone guide is walking you (step 4, nothing to start), one line is enough:
     -- the panel below shows the actual step

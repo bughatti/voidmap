@@ -2,6 +2,7 @@
 -- WoW Forever: which normal mobs drop each crafting material, from VoidDB (credits: NOTICE.txt)
 -- @ cae6d644952b9b12fbd1e3a500211893336cc219
 -- [item] = { { mob, uiMapID, minLevel, maxLevel, drop %, x, y (0..1, a spawn near the middle), spawns on that map }, ... }
+-- (the GPS sends you to the nearest spot from VoidMap/Data/Mobs.lua's spawn list; x, y only for a mob that list lacks)
 local _, mapNS = ...
 if not mapNS.gpsOn then return end   -- VoidMap Parts.lua: the GPS part is off, or the old full VoidGPS still runs it
 local ns = mapNS.GPS

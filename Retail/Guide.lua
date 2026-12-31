@@ -526,16 +526,14 @@ local function goToDoor()
         M:Print("The game shows no entrance for " .. d.name .. " on any zone map.")
         return
     end
-    -- the game's own pin always (VoidGPS may have no way there yet: "no known boat or zeppelin", live 12-03, and
-    -- then nothing was on the map), plus VoidGPS's route when it's on
-    if C_Map.CanSetUserWaypointOnMap(door.map) then
-        C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(door.map, door.x, door.y))
-        C_SuperTrack.SetSuperTrackedUserWaypoint(true)
+    -- VoidMap's one arrow owner (Way.lua, 12-26): the GPS route when the GPS part runs; when it has no way there
+    -- ("no known boat or zeppelin", live 12-03) or is off, the game's pin, so something is always on the map. (It used to
+    -- set the pin AND start the route, and the route's first pin replaced it at once.)
+    local ok, how = ns.Way:Go({ name = d.name, sub = "Entrance", map = door.map, x = door.x, y = door.y, zone = door.zone },
+        { owner = "dungeon", gps = "prefer", silent = true })
+    if ok and how == "route" then
         M:Print(("Map pin set: %s entrance, %s (%.1f, %.1f)."):format(d.name, door.zone or "?", door.x * 100, door.y * 100))
-    end
-    if VoidGPS and VoidGPS.RouteTo then
-        VoidGPS:RouteTo({ name = d.name, sub = "Entrance", map = door.map, x = door.x, y = door.y })
-    end
+    elseif not ok then M:Print(d.name .. ": " .. (how or "the game won't take a pin there")) end
 end
 
 ----------------------------------------------------------------------
@@ -592,9 +590,7 @@ local function build()
     W = WorldMapFrame
     panel = CreateFrame("Frame", nil, W)
     panel:SetFrameLevel(W.ScrollContainer:GetFrameLevel() + 20)
-    U.Fill(panel, U.BAR[1], U.BAR[2], U.BAR[3], 1):SetAllPoints()
-    local edge = U.Fill(panel, U.A[1], U.A[2], U.A[3], 0.35, "BORDER")
-    edge:SetPoint("TOPLEFT"); edge:SetPoint("BOTTOMLEFT"); edge:SetWidth(1)
+    U.Card(panel)
     panel:Hide()
 
     title = U.Text(panel, 13, "OUTLINE")
@@ -646,7 +642,7 @@ local function build()
     G.tab = "bosses"
 
     G.btn = M:AddTitleButton("Dungeons", { "Dungeon guide", "Every dungeon and raid: the map, the bosses with tips for your role, the loot for your spec, your Mythic+ runs." },
-        function() if G.mode then G.closedHere[insideJID() or 0] = true; G:SetMode(false) else G:SetMode(true) end end)
+        function() if G.mode then G.closedHere[insideJID() or 0] = true; G:SetMode(false) else G:SetMode(true) end end, 2)
 
     -- the dungeon toolbar, over VoidMap's (as the WoW Forever dungeon view does)
     tool = CreateFrame("Frame", nil, M.toolbar)

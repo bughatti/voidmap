@@ -476,15 +476,49 @@ local function lift()
     end
 end
 
+-- Beside the dungeon map: the Dungeons tab's own card, narrow (VoidHub's DungeonCard: ONE piece of code for both; the
+-- picked mockup "Map: Dungeons beside the map", 12-28). An older VoidHub copy without it: the old side panel (Side.lua).
+local mapCard, mapCardFrame
+function C.MapCard()
+    if mapCardFrame then return mapCardFrame end
+    local hub = rawget(_G, "VoidHubWin")
+    local DC = type(hub) == "table" and hub.DungeonCard
+    if not (DC and DC.New) then return nil end
+    local W = WorldMapFrame
+    mapCardFrame = CreateFrame("Frame", nil, W)
+    mapCardFrame:SetFrameLevel(W.ScrollContainer:GetFrameLevel() + 21)
+    mapCardFrame:EnableMouse(true)
+    mapCardFrame:Hide()
+    local inner = CreateFrame("Frame", nil, mapCardFrame)
+    inner:SetPoint("TOPLEFT", 6, -6); inner:SetPoint("BOTTOMRIGHT", -2, 4)
+    mapCard = DC.New(inner, true)
+    local function draw(keep) if mapCardFrame:IsVisible() then mapCard:Render(keep) end end
+    mapCard.onChange = draw
+    mapCardFrame:SetScript("OnShow", function() mapCard:Render() end)
+    J:OnChange(function(what) draw(what ~= "dungeon" and what ~= "map") end)
+    local ev = CreateFrame("Frame", nil, mapCardFrame)
+    for _, e in ipairs({ "QUEST_ACCEPTED", "QUEST_REMOVED", "GROUP_ROSTER_UPDATE" }) do ev:RegisterEvent(e) end
+    ev:SetScript("OnEvent", function() draw(true) end)   -- (a frame of the shown card only: hidden, it draws nothing)
+    return mapCardFrame
+end
+
 function J:SetMode(on)
     on = on and true or false
     if not (canvas and VM) then return end
     if on then lift() end
     self.mode = on
-    if on and not self.cur then self:Show(self.inside or self.dungeons[1]) end
+    -- nothing picked yet: the one you're in, else the first "for you now" (your level and faction: the Dungeons tab's own
+    -- pick; seen live 12-28, the first in the list was Hall of Thanes, an Alliance dungeon in Ironforge, for a Horde player)
+    if on and not self.cur then
+        local hub = rawget(_G, "VoidHubWin")
+        local mine = hub and hub.DungeonCard and hub.DungeonCard.ForYou and hub.DungeonCard.ForYou()
+        self:Show(self.inside or (mine and mine[1]) or self.dungeons[1])
+    end
     canvas:SetShown(on)
     tool:SetShown(on)
-    VM:SetSideOwner(on and ns.Side and ns.Side.frame or nil)
+    -- (turning off gives the side back only while it's still ours: another view taking it is what turned us off)
+    local mine = VM.sideOwner == nil or VM.sideOwner == mapCardFrame or (ns.Side and VM.sideOwner == ns.Side.frame)
+    if on or mine then VM:SetSideOwner(on and (C.MapCard() or (ns.Side and ns.Side.frame)) or nil) end
     VM:SetTitleOverride(on and self.cur and self.cur.name or nil)
     if on then C:Refresh() end
     C:UpdateInset()
@@ -494,7 +528,9 @@ end
 -- Open the map in dungeon mode (at a dungeon, if given).
 function J:Open(d)
     if not WorldMapFrame:IsShown() then
-        if ToggleWorldMap then ToggleWorldMap() else ShowUIPanel(WorldMapFrame) end
+        local vm = rawget(_G, "VoidMap")
+        if vm and vm.OpenMap then vm:OpenMap()   -- (VoidMap's own open: the M key's tab memory doesn't bounce it to the window)
+        elseif ToggleWorldMap then ToggleWorldMap() else ShowUIPanel(WorldMapFrame) end
     end
     self.forced = true
     if d and d ~= self.cur then self:Show(d) end
@@ -926,8 +962,16 @@ local function build()
     liveBtn:SetPoint("RIGHT", -8, 0)
     tool:Hide()
 
-    J.modeBtn = VM:AddTitleButton("Dungeons", { "Dungeon view", "Maps, quests, loot and tips for every dungeon." },
-        function() if J.mode then J.forced = false; J:SetMode(false) else J:Open(J.cur or J.inside) end end)
+    J.modeBtn = VM:AddTitleButton("Dungeons", { "Dungeons", "Every dungeon's map beside its card: bosses in order, your quests, the loot you can use." },
+        function() if not J.mode then J:Open(J.cur or J.inside) end end, 2)   -- (a segment of the title's switch: Quests leaves it)
+    -- another view took the side area (the switch's Quests or Explore): the dungeon view goes
+    if VM.SetSideOwner then
+        hooksecurefunc(VM, "SetSideOwner", function(_, frame)
+            -- (ours only when it IS one of our frames: with no shared card, mapCardFrame is nil like a Quests click; Codex Sol 12-28)
+            local ours = frame ~= nil and (frame == mapCardFrame or (ns.Side ~= nil and frame == ns.Side.frame))
+            if J.mode and not ours then J.forced = false; J:SetMode(false) end
+        end)
+    end
 
     -- Opening the map: dungeon view inside a dungeon (or when asked for), world map outside.
     W:HookScript("OnShow", function()
@@ -951,7 +995,7 @@ local mmLabel
 local function updateMinimapLabel()
     if not Minimap then return end
     local d = J.inside
-    local route = d and ns.Routes and ns.Routes[d.name]
+    local route = d and ns.DRoute and ns.DRoute.For and ns.DRoute.For(d)   -- (a planned route, else the bosses in map order)
     local i = route and ns.DRoute and ns.DRoute.NextIndex and ns.DRoute.NextIndex(route)
     if not i then
         if mmLabel then mmLabel:Hide() end
@@ -1195,26 +1239,77 @@ J:OnChange(function(what) if what == "live" or what == "dungeon" then updateMini
 local live
 local LIVE = 250                          -- the picture's side
 local ZOOMS = { 80, 120, 170, 240, 340, 500 }   -- yards across
+
+-- With the game's UI hidden (the "Toggle User Interface" key), the live box stays (12-29, the user: "build or edit
+-- something that allows the gps map in the top right corner while i hide the ui"): it moves onto the world frame at the
+-- same spot and size, and goes back when the UI returns. Our own ticker watches (never a hook on UIParent: no taint);
+-- it only exists once a live box was made. Clicks and the wheel are off while it's moved (nothing to drag it with).
+-- Keeping it on also keeps the box's position solving running (it drives Locate from its own OnUpdate).
+-- VoidMapDungeonDB.liveUIOff = true turns it off (the box then hides with the UI, as before).
+local function liveAdopt(want)
+    local b = live
+    if not b or want == (b.adopted or false) then return end
+    if want then
+        if not b:IsShown() then return end
+        local es = b:GetEffectiveScale()
+        local l, t = b:GetLeft(), b:GetTop()
+        if not (l and t and es and es > 0) then return end
+        b.keepPts = {}
+        for i = 1, b:GetNumPoints() do b.keepPts[i] = { b:GetPoint(i) } end
+        b.keepScale, b.keepStrata = b:GetScale(), b:GetFrameStrata()
+        -- the move helper puts a box back on its saved spot whenever it shows (the dungeon code calls Show often); it
+        -- skips that mid-drag, so 'moving' keeps it from pulling the box back while it's on the world frame
+        if b.voidMove then b.voidMove.moving = true end
+        b:SetParent(WorldFrame)   -- (this shows it, firing that hook: our spot and size go on after)
+        b:SetScale(es / WorldFrame:GetEffectiveScale())
+        local es2 = b:GetEffectiveScale()
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", WorldFrame, "BOTTOMLEFT", l * es / es2, t * es / es2)
+        b:SetFrameStrata(b.keepStrata or "MEDIUM")
+        b:EnableMouse(false)
+        b:EnableMouseWheel(false)
+        b.adopted = true
+    else
+        b:SetParent(UIParent)
+        b:SetScale(b.keepScale or 1)
+        b:ClearAllPoints()
+        if b.keepPts and #b.keepPts > 0 then
+            for _, p in ipairs(b.keepPts) do b:SetPoint(unpack(p)) end
+        else
+            b:SetPoint("TOPRIGHT", Minimap, "BOTTOMRIGHT", 0, -40)
+        end
+        b:SetFrameStrata(b.keepStrata or "MEDIUM")
+        b:EnableMouse(true)
+        b:EnableMouseWheel(true)
+        if b.voidMove then b.voidMove.moving = nil end
+        b.adopted = nil
+    end
+end
+C.LiveAdopt = liveAdopt   -- (tests)
+C.LiveFrame = function() return live end   -- (tests)
+
+local function liveWatchUI()
+    if not live then return end
+    local uiHidden = UIParent and not UIParent:IsShown()
+    if uiHidden and live:IsShown() and not (VoidMapDungeonDB and VoidMapDungeonDB.liveUIOff) then
+        liveAdopt(true)
+    elseif live.adopted and (not uiHidden or (VoidMapDungeonDB and VoidMapDungeonDB.liveUIOff)) then
+        liveAdopt(false)
+    end
+end
+C.LiveWatchUI = liveWatchUI   -- (tests)
 local YARD = 3 / 1600                     -- in tiles
 local SKIP = 10                           -- the route starts a few yards ahead of the arrow
 
-local function liveKey(d) return d and ns.LiveMaps and ns.LiveAllowed and ns.LiveAllowed() and ns.LiveMaps[d.name] or nil end
+local function liveKey(d) return d and ns.LiveMaps and ns.LiveOK and ns.LiveOK(d) and ns.LiveMaps[d.name] or nil end
 C.LiveKey = liveKey
 
--- where the box leads: the boss you picked, else the route's next one. Returns npc, its name, its spot in tiles
-local function liveGoal(d, key, g)
-    local pick = C.goal
-    if pick and pick.d == d then
-        local row
-        for _, r in ipairs(ns.Atlas[key].rows) do if r.npc == pick.npc then row = r break end end
-        local p = row and pinOf(key, g, row)
-        if p and not J:IsKilled(row) then return pick.npc, row[2], p, true end
-        C.goal = nil
-    end
+-- the route's next step inside d (a planned route, else the bosses in map order). This side done but the dungeon isn't
+-- (12-20, Stratholme: "All bosses done" with the other side's bosses alive): the next boss of another way through it
+-- (not a goal run like "Willey run": that one is only when picked). The live box and the Dungeons card both ask here.
+function C.NextStep(d)
     local route = ns.DRoute and ns.DRoute.For and ns.DRoute.For(d)
     local i = route and ns.DRoute.NextIndex and ns.DRoute.NextIndex(route)
-    -- this side done but the dungeon isn't (12-20, Stratholme: "All bosses done" with the other side's bosses alive):
-    -- the next boss of another way through it (not a goal run like "Willey run": that one is only when picked)
     if route and i and i > #route.steps then
         local base = ns.Routes and ns.Routes[d.name]
         local all = base and { base } or {}
@@ -1226,7 +1321,20 @@ local function liveGoal(d, key, g)
             end
         end
     end
-    local s = i and route.steps[i]
+    return i and route and route.steps[i] or nil
+end
+
+-- where the box leads: the boss you picked, else the route's next one. Returns npc, its name, its spot in tiles
+local function liveGoal(d, key, g)
+    local pick = C.goal
+    if pick and pick.d == d then
+        local row
+        for _, r in ipairs(ns.Atlas[key].rows) do if r.npc == pick.npc then row = r break end end
+        local p = row and pinOf(key, g, row)
+        if p and not J:IsKilled(row) then return pick.npc, row[2], p, true end
+        C.goal = nil
+    end
+    local s = C.NextStep(d)
     local p = s and s.npc and pinOf(key, g, { npc = s.npc })
     if p then return s.npc, s.label, p end
 end
@@ -1237,9 +1345,15 @@ local function liveBuild()
     b:SetSize(LIVE + 8, LIVE + 42)
     b:SetPoint("TOPRIGHT", Minimap, "BOTTOMRIGHT", 0, -40)
     b:SetFrameStrata("MEDIUM")
-    b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
-    b:SetBackdropColor(0.03, 0.03, 0.05, 0.92)
-    b:SetBackdropBorderColor(A[1], A[2], A[3], 0.8)
+    -- the Void look, from the kit (rounded navy, icy rim + glow; 12-28: one look in the kit, the live box too)
+    local K = ns.Kit
+    if K and K.Box then
+        K.Box(b, K.BG, { K.A[1], K.A[2], K.A[3], 0.85 }, 12, true)
+    else
+        b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+        b:SetBackdropColor(0.03, 0.03, 0.05, 0.92)
+        b:SetBackdropBorderColor(A[1], A[2], A[3], 0.8)
+    end
     b:EnableMouse(true)
     if ns.Move then ns.Move(b, { db = function() return VoidMapDungeonDB end, key = "liveBox" }) end
     b:SetScript("OnMouseUp", function(self, button)
@@ -1250,15 +1364,28 @@ local function liveBuild()
         VoidMapDungeonDB.liveZoom = math.max(1, math.min(#ZOOMS, (VoidMapDungeonDB.liveZoom or 3) - up))
         b.fit = nil
     end)
-    b.title = b:CreateFontString(nil, "OVERLAY")
-    b.title:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
-    b.title:SetPoint("TOPLEFT", 6, -5)
+    b.title = K and K.Text and K.Text(b, "GameFontNormal") or b:CreateFontString(nil, "OVERLAY")
+    if not (K and K.Text) then b.title:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE") else b.title:SetTextColor(0.9, 0.95, 1) end
+    b.title:SetPoint("TOPLEFT", 8, -5)
     b.title:SetPoint("RIGHT", -6, 0)
     b.title:SetJustifyH("LEFT")
     b.title:SetWordWrap(false)
-    b.foot = b:CreateFontString(nil, "OVERLAY")
-    b.foot:SetFont(STANDARD_TEXT_FONT, 10, "OUTLINE")
-    b.foot:SetPoint("BOTTOMLEFT", 6, 5)
+    -- (private, VoidDev only: the sonar scan's button, 12-28 "let's build the full 3D")
+    if rawget(_G, "VoidDevSonar_Scan") and K and K.Button then
+        b.scan = K.Button(b, "Scan", 40, function() local f = rawget(_G, "VoidDevSonar_Scan"); if f then f() end end)
+        b.scan:SetHeight(16); b.scan:SetPoint("TOPRIGHT", -6, -3)
+        b.scan:HookScript("OnEnter", function(s)
+            GameTooltip:SetOwner(s, "ANCHOR_LEFT")
+            GameTooltip:AddLine("Scan here (private)")
+            GameTooltip:AddLine("Stand still: the camera zooms out and turns round by itself in steps, then once from above, and comes back. It measures the walls and ceiling around you for the dungeon's 3D map.", 0.8, 0.8, 0.8, true)
+            GameTooltip:Show()
+        end)
+        b.scan:HookScript("OnLeave", function() GameTooltip:Hide() end)
+        b.title:SetPoint("RIGHT", b.scan, "LEFT", -4, 0)
+    end
+    b.foot = K and K.Text and K.Text(b, "GameFontHighlightSmall") or b:CreateFontString(nil, "OVERLAY")
+    if not (K and K.Text) then b.foot:SetFont(STANDARD_TEXT_FONT, 10, "OUTLINE") end
+    b.foot:SetPoint("BOTTOMLEFT", 8, 5)
     b.foot:SetPoint("RIGHT", -6, 0)
     b.foot:SetJustifyH("LEFT")
     b.foot:SetWordWrap(false)
@@ -1285,6 +1412,7 @@ local function liveBuild()
     b:SetScript("OnHide", function() if ns.Locate and not b:IsShown() then ns.Locate.Want("box", false) end end)
     b:SetScript("OnUpdate", function(_, dt) C.LiveTick(dt) end)
     b:Hide()
+    if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(0.25, liveWatchUI) end   -- (UI hidden: the box stays)
 end
 
 -- the picture and the bosses, once per zoom step or dungeon (they hang on b.world and slide with it)
@@ -1313,7 +1441,8 @@ local function liveFit(b, key, g)
     b.floorBars = b.floorBars or {}
     C.DrawFloor(b.floorBars, b.world, g, function(tx, ty) return tx * px, -ty * px end, px)
 end
--- the bosses: gold = where you're led, white = alive, grey = dead
+-- the bosses: gold = where you're led, white = alive, grey and small = dead; an NPC that's no fight (Wailing Caverns'
+-- Disciple of Naralex: the user 12-28 took his white dot for a boss left alive) = a small icy dot
 local function liveDots(b, key, g, goal)
     local n, px = 0, b.px
     local seen = {}
@@ -1332,13 +1461,17 @@ local function liveDots(b, key, g, goal)
                 d.label:SetPoint("TOP", d, "BOTTOM", 0, -1)
                 b.dots[n] = d
             end
-            local dead, lead = J:IsKilled(r), r.npc == goal
-            d:SetSize(lead and 11 or 8, lead and 11 or 8)
+            local npcOnly = not (r.enc or r.rare)
+            local dead, lead = not npcOnly and J:IsKilled(r), r.npc == goal
+            local size = lead and 11 or (dead or npcOnly) and 6 or 8
+            d:SetSize(size, size)
             d:ClearAllPoints()
             d:SetPoint("CENTER", b.world, "TOPLEFT", p[1] * px, -p[2] * px)
-            if lead then d:SetVertexColor(1, 0.82, 0) elseif dead then d:SetVertexColor(0.4, 0.4, 0.4) else d:SetVertexColor(1, 1, 1) end
+            if lead then d:SetVertexColor(1, 0.82, 0) elseif npcOnly then d:SetVertexColor(A[1], A[2], A[3], 0.9)
+            elseif dead then d:SetVertexColor(0.4, 0.4, 0.4, 0.7) else d:SetVertexColor(1, 1, 1) end
             d.label:SetText((r[2]:gsub("%s*%(.*$", "")))
-            if lead then d.label:SetTextColor(1, 0.82, 0) elseif dead then d.label:SetTextColor(0.5, 0.5, 0.5) else d.label:SetTextColor(0.9, 0.9, 0.9) end
+            if lead then d.label:SetTextColor(1, 0.82, 0) elseif npcOnly then d.label:SetTextColor(A[1], A[2], A[3], 0.85)
+            elseif dead then d.label:SetTextColor(0.45, 0.45, 0.48, 0.8) else d.label:SetTextColor(0.9, 0.9, 0.9) end
             d:Show(); d.label:Show()
         end
     end
@@ -1496,6 +1629,24 @@ local function liveUpdate()
     if ns.Locate then ns.Locate.Want("box", true) end
 end
 C.LiveBox = liveUpdate
+
+-- For the Dungeons card (12-28): inside a live dungeon, its gold button leads to the next boss instead of the entrance.
+-- J:NextBoss() -> name, npc of the route's next boss (a planned route, else the bosses in map order), or nil.
+-- J:GoBoss(npc): the live box leads there (and shows again if it was right-clicked away).
+function J:NextBoss()
+    local d = self.inside
+    if not (d and liveKey(d)) then return nil end
+    local s = C.NextStep(d)   -- (the live box's own pick: the same next boss, also across sides; Codex Sol 12-28)
+    if s and s.npc then return s.label, s.npc end
+end
+function J:GoBoss(npc)
+    local d = self.inside
+    if not (d and npc) then return end
+    C.goal = { npc = npc, d = d }
+    if VoidMapDungeonDB then VoidMapDungeonDB.liveOff = nil end
+    if live then live.hiddenFor = nil end
+    liveUpdate()
+end
 function C.LiveToggle()
     local on = live and live:IsShown()
     VoidMapDungeonDB.liveOff = on or nil

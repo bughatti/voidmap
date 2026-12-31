@@ -1,4 +1,5 @@
 if (select(2, ...) or {}).questOff then return end   -- VoidMap Parts.lua: the Quest guide part is off, or the old full VoidQuest still runs it
+local mapNS = select(2, ...) or {}   -- VoidMap's namespace: its data layer (ns.Quests ...; merge stage 4)
 ----------------------------------------------------------------------
 -- VoidQuest — highlight the quest givers you actually need
 -- Blizzard's outline mode / map "!" show EVERY quest giver. This marks only the
@@ -199,7 +200,7 @@ end
 ev:SetScript("OnEvent", function(_, e, arg)
     -- no quest lines on WoW Forever, yet this fired ~1,000 times a session and threw the giver pins away each time
     -- (perf pass round 2, 2026-11-25): ignored there
-    if e == "QUESTLINE_UPDATE" and VQ.ForeverQuests then return end
+    if e == "QUESTLINE_UPDATE" and mapNS.Quests then return end
     if e == "PLAYER_LOGIN" then
         if WorldMapFrame and not G.provider then
             G.provider = CreateFromMixins(VoidQuestGiverProviderMixin)

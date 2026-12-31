@@ -241,9 +241,7 @@ M:OnReady(function()
     page = CreateFrame("Frame", nil, W)
     page:SetFrameLevel(W.ScrollContainer:GetFrameLevel() + 40)
     page:EnableMouse(true)
-    U.Fill(page, U.BAR[1], U.BAR[2], U.BAR[3], 1):SetAllPoints()
-    local edge = U.Fill(page, U.A[1], U.A[2], U.A[3], 0.35, "BORDER")
-    edge:SetPoint("TOPLEFT"); edge:SetPoint("BOTTOMLEFT"); edge:SetWidth(1)
+    U.Card(page)
     page:Hide()
 
     local back = U.Button(page, "< Quests", nil, 20, function() P:Hide() end, { "Back to your quests" })
@@ -320,7 +318,7 @@ M:OnReady(function()
         if qid and not safe(C_QuestLog.GetLogIndexForQuestID, qid) then
             qid = nil
             P:Hide()
-            if ns.Quests and ns.Quests.Refresh then ns.Quests:Refresh() end
+            if ns.QuestList and ns.QuestList.Refresh then ns.QuestList:Refresh() end
             return
         end
         P:Render()

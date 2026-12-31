@@ -13,7 +13,7 @@ if (select(2, ...) or {}).questOff then return end   -- VoidMap Parts.lua: the Q
 --
 -- Window: the guide panel's "Zone" button (Forever only) or `/vq fz`.
 -- World map: a "!" for every quest you can still do whose start is known.
--- Loaded everywhere; does nothing outside Forever (VoidQuest.ForeverQuests is nil).
+-- Loaded everywhere; does nothing outside Forever (ns.Quests is nil).
 ----------------------------------------------------------------------
 local _, ns = ...
 local VQ = VoidQuest
@@ -28,16 +28,16 @@ local FLAG_TEXT = { d = "daily", w = "weekly", r = "repeatable", D = "dungeon", 
 local function safe(fn, ...) if not fn then return nil end local ok, a, b, c = pcall(fn, ...) if ok then return a, b, c end end
 local function Secret(v) return issecretvalue and issecretvalue(v) end
 
-function F:Active() return VQ.ForeverQuests ~= nil end
+function F:Active() return ns.Quests ~= nil end
 
 ----------------------------------------------------------------------
 -- Data
 ----------------------------------------------------------------------
 -- One quest as a table. Raw rows are positional (see ForeverQuests.lua's header).
 function F:Info(id)
-    local r = VQ.ForeverQuests and VQ.ForeverQuests[id]
+    local r = ns.Quests and ns.Quests[id]
     if not r then return nil end
-    local names = VQ.ForeverNames or {}
+    local names = ns.QuestNames or {}
     return {
         id = id, title = r[1], zone = names[r[2]], faction = r[3], xp = r[4], money = r[5],
         flags = r[6], classes = r[7], races = r[8], group = names[r[9]], rewards = r[10],
@@ -147,7 +147,7 @@ end
 
 -- the best split known for a quest: { given, choice, known, names, source = "log"/"giver"/"data" }
 function F:RewardSplit(qid)
-    local r = VQ.ForeverQuests and VQ.ForeverQuests[qid]
+    local r = ns.Quests and ns.Quests[qid]
     local data = self:ParseRewards(r and r[10], r and r[11])
     local given, choice, source
     if safe(C_QuestLog.GetLogIndexForQuestID, qid) then
@@ -227,7 +227,7 @@ local idOfRow
 local function IdOf(r)
     if not idOfRow then
         idOfRow = {}
-        for id, row in pairs(VQ.ForeverQuests or {}) do idOfRow[row] = id end
+        for id, row in pairs(ns.Quests or {}) do idOfRow[row] = id end
     end
     return idOfRow[r]
 end
@@ -238,14 +238,14 @@ function F:Eligible(r)
     -- quests for ironforge"); VoidDB's races fill it in (ForeverFaction.lua), and "X" = hidden
     -- developer quests, for no one
     local fac = r[3]
-    if fac == "" and VQ.ForeverFaction then
+    if fac == "" and ns.Faction then
         local id = IdOf(r)
-        local known = id and VQ.ForeverFaction[id]
+        local known = id and ns.Faction[id]
         if known == "X" then return false end
         fac = known or ""
-    elseif VQ.ForeverFaction then
+    elseif ns.Faction then
         local id = IdOf(r)
-        if id and VQ.ForeverFaction[id] == "X" then return false end
+        if id and ns.Faction[id] == "X" then return false end
     end
     if fac ~= "" and m.fac ~= "" and fac ~= m.fac then return false end
     if not inList(r[7], m.cls) then return false end
@@ -269,7 +269,7 @@ function F:Level(id)
     if levels[id] then return levels[id] end
     -- the quest data's level first: the game hands back YOUR level for a quest it hasn't loaded, and that went into
     -- VoidMapQuestDB.qlv (867 quests at 60; Disrupt the Attacks, level 12, at 17: the user 2026-11-26)
-    local rr = VQ.ForeverRules and VQ.ForeverRules[id]
+    local rr = ns.Rules and ns.Rules[id]
     if rr and rr.lv then levels[id] = rr.lv; return rr.lv end
     -- kept across sessions (the Quest Book asks for thousands; a quest's level doesn't change)
     local saved = VoidMapQuestDB and VoidMapQuestDB.qlv and VoidMapQuestDB.qlv[id]
@@ -302,7 +302,7 @@ end
 -- the Quest Book classifies 7,000 quests at once and asks for missing levels a few at a time.
 function F:KnownLevel(id)
     if levels[id] then return levels[id] end
-    local rr = VQ.ForeverRules and VQ.ForeverRules[id]
+    local rr = ns.Rules and ns.Rules[id]
     if rr and rr.lv then levels[id] = rr.lv; return rr.lv end   -- (see F:Level)
     local saved = VoidMapQuestDB and VoidMapQuestDB.qlv and VoidMapQuestDB.qlv[id]
     if saved then levels[id] = saved; return saved end
@@ -351,14 +351,14 @@ end
 -- "any one of" earlier quests to point at: Wasteland (1124) takes the Horde "Rabine Saturna" (1123)
 -- or the Alliance one (6762), and the Horde one was named to Alliance players too (the user, 2026-11-24).
 local function forMe(q)
-    local r = VQ.ForeverQuests and VQ.ForeverQuests[q]
+    local r = ns.Quests and ns.Quests[q]
     if not r then return false end
     local m = Me()
     local fac = r[3]
-    if fac == "" and VQ.ForeverFaction then fac = VQ.ForeverFaction[q] or "" end
+    if fac == "" and ns.Faction then fac = ns.Faction[q] or "" end
     if fac == "X" or (fac ~= "" and m.fac ~= "" and fac ~= m.fac) then return false end
     if not inList(r[7] or "", m.cls) or not inList(r[8] or "", m.race) then return false end
-    local rr = VQ.ForeverRules and VQ.ForeverRules[q]
+    local rr = ns.Rules and ns.Rules[q]
     if rr then
         local _, _, cls = UnitClass("player")
         local _, _, race = UnitRace("player")
@@ -374,7 +374,7 @@ local function doneQ(q) return (F.assumeDone and F.assumeDone[q]) or safe(C_Ques
 local function inLogQ(q) return safe(C_QuestLog.GetLogIndexForQuestID, q) ~= nil end
 local function titleQ(q)
     local t = C_QuestLog.GetTitleForQuestID and safe(C_QuestLog.GetTitleForQuestID, q)
-    if (not t or t == "") and VQ.ForeverQuests and VQ.ForeverQuests[q] then t = VQ.ForeverQuests[q][1] end
+    if (not t or t == "") and ns.Quests and ns.Quests[q] then t = ns.Quests[q][1] end
     return t and ("\"" .. t .. "\"") or "an earlier quest"
 end
 -- "any one of" earlier quests (rr.py) still to do: the one in your log, else the first one for your
@@ -398,7 +398,7 @@ end
 local function firstStep(q)
     local seen = { [q] = true }
     while not inLogQ(q) do
-        local p = undonePrev(VQ.ForeverRules and VQ.ForeverRules[q])
+        local p = undonePrev(ns.Rules and ns.Rules[q])
         if not p or seen[p] then break end
         seen[p] = true
         q = p
@@ -412,7 +412,9 @@ local function fromText(q)
     local zone = s and s.m and safe(C_Map.GetMapInfo, s.m)
     local giver = VQ.Starts and VQ.Starts.Giver and VQ.Starts:Giver(q)
     local where = {}
-    if giver then where[#where + 1] = "from " .. giver end
+    -- an item starts it (12-26, Burning Shadows): "from an item: Eye of Burning Shadow (drops from Gazz'uz) in Durotar"
+    local item = ns.Data and ns.Data.ItemStart and ns.Data.ItemStart(q)
+    if giver then where[#where + 1] = (item and "from an item: " or "from ") .. giver end
     if zone and zone.name then where[#where + 1] = "in " .. zone.name end
     return #where > 0 and table.concat(where, " ") or nil
 end
@@ -436,7 +438,7 @@ function F:ChainSteps(id)
     local steps, seen = {}, { [id] = true }
     local function walk(q, depth)
         if depth > 40 or #steps >= ALL_STEPS or inLogQ(q) then return end   -- in your log: its own are done
-        local rr = VQ.ForeverRules and VQ.ForeverRules[q]
+        local rr = ns.Rules and ns.Rules[q]
         if not rr then return end
         local need = {}
         for _, p in ipairs(rr.pa or {}) do if not doneQ(p) then need[#need + 1] = { q = p } end end
@@ -533,7 +535,7 @@ local function holidayToday()
 end
 
 function F:Rule(id)
-    local rr = VQ.ForeverRules and VQ.ForeverRules[id]
+    local rr = ns.Rules and ns.Rules[id]
     if not rr then return nil end
     local _, _, cls = UnitClass("player")
     local _, _, race = UnitRace("player")
@@ -589,7 +591,7 @@ end
 -- EscortWatch adds quests players proved are escorts, and how long they waited at the giver.
 function F:EscortNote(id)
     local W = VQ.EscortWatch
-    local isEscort = (VQ.ForeverEscort and VQ.ForeverEscort[id]) or (W and W:IsEscort(id))
+    local isEscort = (ns.Escort and ns.Escort[id]) or (W and W:IsEscort(id))
     if not isEscort then return nil end
     local giver = VQ.Starts and VQ.Starts.Giver and VQ.Starts:Giver(id)
     local wait = W and W:Wait(id)
@@ -606,7 +608,7 @@ local rewardIndex   -- lower-case item name -> { quest ids that reward it }
 local function RewardIndex()
     if rewardIndex then return rewardIndex end
     rewardIndex = {}
-    for id, r in pairs(VQ.ForeverQuests or {}) do
+    for id, r in pairs(ns.Quests or {}) do
         for _, name in ipairs(F:ParseRewards(r[10], r[11]).list) do
             if name ~= "" then
                 local k = name:lower()
@@ -633,11 +635,11 @@ end
 -- wins (Catch of the Day names Jinar'Zillen), then one in the same zone. Done ones that can't be
 -- repeated are skipped.
 function F:ItemSources(qid)
-    if not (qid and VQ.ForeverQuests) then return nil end
+    if not (qid and ns.Quests) then return nil end
     local objs = safe(C_QuestLog.GetQuestObjectives, qid)
     if type(objs) ~= "table" or #objs == 0 then return nil end
     local idx, out = RewardIndex(), nil
-    local own = VQ.ForeverQuests[qid]
+    local own = ns.Quests[qid]
     local text = ""
     local li = safe(C_QuestLog.GetLogIndexForQuestID, qid)
     if li and GetQuestLogQuestText then
@@ -651,7 +653,7 @@ function F:ItemSources(qid)
         if list then
             local best, bestScore
             for _, src in ipairs(list) do
-                local r = VQ.ForeverQuests[src]
+                local r = ns.Quests[src]
                 local repeatable = r and type(r[6]) == "string" and r[6]:find("[rdw]") ~= nil
                 if src ~= qid and r and (repeatable or self:Status(src) ~= "done") then
                     local giver = VQ.Starts and VQ.Starts:Giver(src)
@@ -680,7 +682,7 @@ function F:ItemSources(qid)
                     end
                 end
                 out = out or {}
-                out[#out + 1] = { item = item, src = best, title = VQ.ForeverQuests[best][1],
+                out[#out + 1] = { item = item, src = best, title = ns.Quests[best][1],
                     giver = VQ.Starts and VQ.Starts:Giver(best), spot = self:Spot(best), asks = asks }
             end
         end
@@ -713,7 +715,7 @@ function F:Available(id)
     -- the earlier quest of a known chain link
     local kind, why, first = self:Rule(id)
     if kind then return false, why, first end
-    local prev = not (VQ.ForeverRules and VQ.ForeverRules[id]) and VQ.Chains and VQ.Chains.Earlier and VQ.Chains:Earlier(id)
+    local prev = not (ns.Rules and ns.Rules[id]) and VQ.Chains and VQ.Chains.Earlier and VQ.Chains:Earlier(id)
     if prev then
         -- back to the first step still to do (1147 -> 1146 -> 1145: Korran, not Belgrom)
         for _ = 1, 10 do
@@ -721,7 +723,7 @@ function F:Available(id)
             if not p or p == id then break end
             prev = p
         end
-        local t = (C_QuestLog.GetTitleForQuestID and safe(C_QuestLog.GetTitleForQuestID, prev)) or (VQ.ForeverQuests and VQ.ForeverQuests[prev] and VQ.ForeverQuests[prev][1])
+        local t = (C_QuestLog.GetTitleForQuestID and safe(C_QuestLog.GetTitleForQuestID, prev)) or (ns.Quests and ns.Quests[prev] and ns.Quests[prev][1])
         local s = VQ.Starts and VQ.Starts:Get(prev)
         local zone = s and s.m and C_Map.GetMapInfo(s.m)
         local where = {}
@@ -747,8 +749,8 @@ local byZone
 local function Index()
     if byZone then return byZone end
     byZone = {}
-    local names = VQ.ForeverNames or {}
-    for id, r in pairs(VQ.ForeverQuests or {}) do
+    local names = ns.QuestNames or {}
+    for id, r in pairs(ns.Quests or {}) do
         local z = names[r[2]] or names[r[9]] or "Other"
         local t = byZone[z]
         if not t then t = {}; byZone[z] = t end
@@ -784,7 +786,7 @@ function F:ZoneList(zone)
     local out = {}
     local C = VQ.Chains
     for _, id in ipairs(Index()[zone] or {}) do
-        local r = VQ.ForeverQuests[id]
+        local r = ns.Quests[id]
         if self:Eligible(r) then
             local st = self:Status(id)
             if st == "open" and not self:Available(id) then st = "later" end
@@ -828,9 +830,9 @@ end
 
 function F:Search(text, bagsOnly)
     text = (text or ""):lower()
-    local names = VQ.ForeverNames or {}
+    local names = ns.QuestNames or {}
     local out = {}
-    for id, r in pairs(VQ.ForeverQuests or {}) do
+    for id, r in pairs(ns.Quests or {}) do
         if self:Eligible(r) then
             local bag = self:BagOf(r)
             local ok = not bagsOnly or bag ~= nil
@@ -923,7 +925,7 @@ function F:Zones()
     for z, ids in pairs(Index()) do
         local total, done = 0, 0
         for _, id in ipairs(ids) do
-            if self:Eligible(VQ.ForeverQuests[id]) then
+            if self:Eligible(ns.Quests[id]) then
                 total = total + 1
                 if safe(C_QuestLog.IsQuestFlaggedCompleted, id) then done = done + 1 end
             end
@@ -951,8 +953,8 @@ function F:Go(id)
         return
     end
     local giver = VQ.Starts and VQ.Starts:Giver(id)
-    local ok, why = ns.Route:Go({ map = s.m, x = s.x, y = s.y, name = giver or info.title },
-        { say = function(msg) VQ:Print(msg) end })
+    local ok, why = ns.Way:Go({ map = s.m, x = s.x, y = s.y, name = giver or info.title },
+        { owner = "quest", say = function(msg) VQ:Print(msg) end })
     if not ok then VQ:Print(("%s: %s"):format(info.title, why or "can't pin there")) end
 end
 
@@ -986,7 +988,7 @@ local function Tooltip(owner, id, anchor)
             for _, s in ipairs(steps) do GameTooltip:AddLine("  " .. s, 1, 1, 1, true) end
         end
         local seen = VoidMapQuestDB and VoidMapQuestDB.offerLevel and VoidMapQuestDB.offerLevel[id]
-        local sd = VQ.ForeverSeed and VQ.ForeverSeed[id]
+        local sd = ns.Givers and ns.Givers[id]
         if sd and sd.lv and (not seen or sd.lv < seen) then seen = sd.lv end
         if seen then GameTooltip:AddLine(("Offered to a level %d character"):format(seen), 0.7, 0.7, 0.7) end
     end
@@ -999,7 +1001,7 @@ local function Tooltip(owner, id, anchor)
     end
     if info.rewards and info.rewards ~= "" then GameTooltip:AddLine(info.rewards, 0.8, 0.8, 0.8, true) end
     -- a bag says how big it is (the user, 2026-11-10: "the bags dont say slots")
-    local bag, bagID = F:BagOf(VQ.ForeverQuests[id])
+    local bag, bagID = F:BagOf(ns.Quests[id])
     if bag then
         local kind = bag[2] ~= 0 and (F.BAG_KIND and F.BAG_KIND[bag[2]] or "special bag") or "bag"
         local name = bagID and safe(C_Item.GetItemNameByID, bagID)
@@ -1235,9 +1237,7 @@ function VoidQuestForeverPinMixin:OnClick(button)
         local to = { map = h.m, x = h.x, y = h.y, name = h.who or (t and t.title) or "turn-in",
                      sub = ((t and t.title) or "Quest") .. " · turn in", npc = h.who ~= nil, goal = self.id }
         -- VoidGPS goes on to the line's next quest by itself (goal); without it, the plain arrow
-        if not (VoidGPS and VoidGPS.RouteTo and safe(VoidGPS.RouteTo, VoidGPS, to)) then
-            ns.Route:Go(to, { say = function(msg) VQ:Print(msg) end })
-        end
+        ns.Way:Go(to, { owner = "quest", gps = "prefer", say = function(msg) VQ:Print(msg) end })   -- (VoidMap's one arrow owner)
         return
     end
     if button == "LeftButton" and self.id then F:Go(self.first or self.id) end
@@ -1313,7 +1313,7 @@ function VoidQuestForeverProviderMixin:WorkOutPins(mapID, questieBangs)
         return v
     end
     local waiting = false
-    for id, r in pairs(VQ.ForeverQuests or {}) do
+    for id, r in pairs(ns.Quests or {}) do
         local s = F:Spot(id)
         -- Min / Mid / Max, or a quest that goes with one in your log (Companions.lua: shown whatever the tier)
         local here = s and onThis(s.m) and F:Eligible(r) and F:Status(id) == "open"
@@ -1420,7 +1420,7 @@ local function GiverIndex()
     if giverIndex and GetTime() - giverIndexAt < 120 then return giverIndex end
     giverIndex, giverIndexAt = {}, GetTime()
     if not VQ.Starts then return giverIndex end
-    for qid in pairs(VQ.ForeverQuests or {}) do
+    for qid in pairs(ns.Quests or {}) do
         local g = VQ.Starts:Giver(qid)
         if g then
             local l = giverIndex[g]
@@ -1460,16 +1460,16 @@ local function NpcTooltip(tt)
         end
     end
     if #hand == 0 and #offer == 0 then return end
-    tt:AddLine("|cff00c7ffVoidQuest|r")
+    VoidTipLines.Add(tt, "|cff8fd6ffVoidQuest|r")
     local shown = 0
     for _, l in ipairs(hand) do
-        if shown < NPC_LINES then tt:AddLine(l, 1, 1, 1, true); shown = shown + 1 end
+        if shown < NPC_LINES then VoidTipLines.Add(tt, l, 1, 1, 1, true); shown = shown + 1 end
     end
     for _, l in ipairs(offer) do
-        if shown < NPC_LINES then tt:AddLine(l, 1, 1, 1, true); shown = shown + 1 end
+        if shown < NPC_LINES then VoidTipLines.Add(tt, l, 1, 1, 1, true); shown = shown + 1 end
     end
     local more = #hand + #offer - shown
-    if more > 0 then tt:AddLine(("and %d more"):format(more), .7, .7, .7) end
+    if more > 0 then VoidTipLines.Add(tt, ("and %d more"):format(more), .7, .7, .7) end
     tt:Show()
 end
 if TooltipDataProcessor and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Unit then

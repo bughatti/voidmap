@@ -529,7 +529,7 @@ function H:Entries(out)
         local wants = 0
         for _ in pairs(it.claims) do wants = wants + 1 end
         local right = it.sent and "|cff33ff33sent|r" or it.to and ("|cffffd200-> " .. short(it.to) .. "|r")
-            or it.keep and "|cff8c8c9ekept|r" or (wants > 0 and ("|cff00c7ff" .. wants .. " want|r")) or (it.asked and "|cff8c8c9easked|r" or "")
+            or it.keep and "|cff8c8c9ekept|r" or (wants > 0 and ("|cff8fd6ff" .. wants .. " want|r")) or (it.asked and "|cff8c8c9easked|r" or "")
         out[#out + 1] = { text = (name or it.link) .. (it.n > 1 and (" x" .. it.n) or ""), r = c.r, g = c.g, b = c.b, icon = icon, item = it.id,
             right = right, menu = function(owner) H:Menu(owner, it) end, click = function(owner) H:Menu(owner, it) end }
     end

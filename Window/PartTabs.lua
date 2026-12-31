@@ -30,7 +30,9 @@ local function hubSections(page)
 end
 
 ----------------------------------------------------------------------
--- a tab with sub-tabs: tabKey (saved choice), subs() -> { {key, label, build}... }, actions = { {label, w, fn}... }
+-- a tab with sub-tabs: tabKey (saved choice), subs() -> { {key, label, build, hidden}... }, actions = { {label | icon, w, fn}... }
+-- A hidden sub has no tab of its own but opens by key (a gear, a chip on Now). One visible sub and no actions = no tab
+-- row at all (the page gets the whole height: cleaner, 12-28).
 ----------------------------------------------------------------------
 local function SubTabs(host, tabKey, subs, actions)
     local P = CreateFrame("Frame", nil, host)
@@ -46,8 +48,12 @@ local function SubTabs(host, tabKey, subs, actions)
     local right = -10
     for i = #(actions or {}), 1, -1 do
         local a = actions[i]
-        local b = K.Button(P, a.label, a.w or 120, function() a.fn() end)
+        local b = K.Button(P, a.label or "", a.w or 120, function() a.fn(P) end)
         b:SetHeight(24)
+        if a.icon then
+            local t = b:CreateTexture(nil, "OVERLAY"); t:SetSize(16, 16); t:SetPoint("CENTER"); t:SetTexture(a.icon)
+        end
+        b.tipText = a.tip
         b:SetPoint("TOPRIGHT", right, -6)
         right = right - (a.w or 120) - 6
         if a.tip then
@@ -80,23 +86,33 @@ local function SubTabs(host, tabKey, subs, actions)
         for _, t in ipairs(P.tabs) do if t:IsShown() then t:Set(t.label, nil, t.key == s.key) end end
     end
 
+    P.pick = function(key) pick(key) end
     P:SetScript("OnShow", function()
         list = subs() or {}
-        local x = 8
-        for i, s in ipairs(list) do
-            local t = P.tabs[i]
-            if not t then
-                t = K.Tab(P, ROW - 4)
-                t:SetScript("OnClick", function(self) pick(self.key) end)
-                P.tabs[i] = t
+        local x, n = 8, 0
+        for _, s in ipairs(list) do
+            if not s.hidden then
+                n = n + 1
+                local t = P.tabs[n]
+                if not t then
+                    t = K.Tab(P, ROW - 4)
+                    t:SetScript("OnClick", function(self) pick(self.key) end)
+                    P.tabs[n] = t
+                end
+                t.key, t.label = s.key, s.label
+                t:ClearAllPoints(); t:SetPoint("TOPLEFT", x, -6)
+                t:Set(s.label, nil, false)
+                t:Show()
+                x = x + t:GetWidth() + 4
             end
-            t.key, t.label = s.key, s.label
-            t:ClearAllPoints(); t:SetPoint("TOPLEFT", x, -6)
-            t:Set(s.label, nil, false)
-            t:Show()
-            x = x + t:GetWidth() + 4
         end
-        for i = #list + 1, #P.tabs do P.tabs[i]:Hide() end
+        for i = n + 1, #P.tabs do P.tabs[i]:Hide() end
+        -- one page and nothing beside it: no tab row
+        local bare = n <= 1 and #(actions or {}) == 0
+        if n == 1 and bare then P.tabs[1]:Hide() end
+        line:SetShown(not bare)
+        content:ClearAllPoints()
+        content:SetPoint("TOPLEFT", 0, bare and 0 or -(ROW + 10)); content:SetPoint("BOTTOMRIGHT")
         pick(charDB()[tabKey])
     end)
     return P
@@ -106,7 +122,7 @@ end
 local function FrontDoor(host, title, text, buttons, extra)
     local P = CreateFrame("Frame", nil, host)
     P:SetAllPoints()
-    local hd = K.Text(P, "GameFontNormal", "|cff00c7ff" .. title .. "|r"); hd:SetPoint("TOPLEFT", 16, -14)
+    local hd = K.Text(P, "GameFontNormal", "|cff8fd6ff" .. title .. "|r"); hd:SetPoint("TOPLEFT", 16, -14)
     local t = K.Text(P, "GameFontHighlightSmall", text)
     t:SetPoint("TOPLEFT", 16, -36); t:SetPoint("RIGHT", -16, 0); t:SetJustifyH("LEFT")
     local y = -76
@@ -139,12 +155,20 @@ local function questSettings()
     S:Toggle()
     if S.frame and S.frame:IsShown() then M:HandOff(S.frame) end
 end
-local function questBook()
-    if VoidQuest_ToggleBook then M:HideWindow(); VoidQuest_ToggleBook() end
-end
 
+-- Forever: Quest Book, Zones, Legacy as tabs; Route (what Now does) and Settings (the gear) open by key (12-28)
+local QUEST_HIDDEN = { route = true, settings = true }
+local QUEST_LABEL = { zone = "Zones" }
 local function questSubs()
-    return hubSections("VoidQuest") or {
+    local hub = hubSections("VoidQuest")
+    if hub then
+        local out = {}
+        for _, s in ipairs(hub) do
+            out[#out + 1] = { key = s.key, label = QUEST_LABEL[s.key] or s.label, build = s.build, hidden = QUEST_HIDDEN[s.key] }
+        end
+        return out
+    end
+    return {
         { key = "guide", label = "Quest guide", build = function(h)
             return FrontDoor(h, "Quest guide", "Your next step and your quests in the guide box; where quests start, what they need first and what they're worth.", {
                 { label = "Show / hide the guide box", fn = guideBox, tip = "The box with your next step (also /vq)." },
@@ -157,10 +181,11 @@ end
 M:AddTab({ key = "quest", label = "Quests", icon = "Interface\\Icons\\INV_Misc_Book_08",
     available = function() return running("quest") and VQ() ~= nil end,
     build = function(host)
-        local actions = { { label = "Guide box", w = 110, fn = guideBox, tip = "Show or hide the guide box with your next step (also /vq)." } }
-        if FOREVER and VoidQuest_ToggleBook then
-            actions[#actions + 1] = { label = "Quest Book window", w = 150, fn = questBook, tip = "The Quest Book in its own window (also its key in Key Bindings)." }
-        end
+        -- Forever: the gear opens the quest settings in place (the guide box switch is on Now's quick switches).
+        -- Retail: its front door keeps the guide box button.
+        local actions = FOREVER and hubSections("VoidQuest") and { { icon = "Interface\\Buttons\\UI-OptionsButton", w = 30,
+            fn = function(P) if P.pick then P.pick("settings") end end, tip = "Quest settings" } }
+            or { { label = "Guide box", w = 110, fn = guideBox, tip = "Show or hide the guide box with your next step (also /vq)." } }
         return SubTabs(host, "quest", questSubs, actions)
     end })
 
@@ -213,8 +238,7 @@ local function openDungeonMap()
     local J = rawget(_G, "VoidDungeon")
     if FOREVER and J and J.Open then J:Open() return end
     if ns.RetailGuide then   -- retail: the map in dungeon-guide mode
-        if not WorldMapFrame:IsShown() then ToggleWorldMap() end
-        ns.RetailGuide:SetMode(true)
+        if M:OpenMap() then ns.RetailGuide:SetMode(true) end
     end
 end
 
@@ -233,5 +257,7 @@ end
 M:AddTab({ key = "dungeon", label = "Dungeons", icon = "Interface\\Icons\\INV_Misc_Key_10",
     available = function() return running("dungeon") and (rawget(_G, "VoidDungeon") ~= nil or ns.RetailGuide ~= nil) end,
     build = function(host)
-        return SubTabs(host, "dungeon", dungeonSubs, { { label = "Dungeon map", w = 120, fn = openDungeonMap, tip = "The world map in dungeon-guide mode." } })
+        -- Forever: one page (its card has "Open the dungeon map"), so no tab row; retail keeps its front door's button
+        local actions = not hubSections("VoidDungeon") and { { label = "Dungeon map", w = 120, fn = openDungeonMap, tip = "The world map in dungeon-guide mode." } } or nil
+        return SubTabs(host, "dungeon", dungeonSubs, actions)
     end })

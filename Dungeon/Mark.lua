@@ -66,7 +66,7 @@ local function safe(fn, ...)
     if ok then return a, b, c end
 end
 local function readable(v) if secret(v) then return nil end return v end   -- dungeons hide mob identity (11-14)
-local function say(msg) DEFAULT_CHAT_FRAME:AddMessage("|cff00c7ffVoidMark|r " .. msg) end
+local function say(msg) DEFAULT_CHAT_FRAME:AddMessage("|cff8fd6ffVoidMark|r " .. msg) end
 local function icon(i) return ("|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_%d:0|t"):format(i) end
 
 local function db()
@@ -348,7 +348,7 @@ local function px()   -- one screen pixel (borders: never a plain 1, feedback-pi
 end
 
 -- Made once at load, never later (secure setup only at load: a /reload in combat).
-local A = { 0, 0.78, 1 }
+local A = { 0.56, 0.84, 1 }
 local btn = CreateFrame("Button", "VoidMarkButton", UIParent, "SecureActionButtonTemplate,BackdropTemplate")
 VM.Button = btn
 btn:SetSize(104, 30)
@@ -412,7 +412,7 @@ board.bar:SetPoint("TOPRIGHT", -26, -1)
 board.bar:SetHeight(28)
 board.title = board:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 board.title:SetPoint("TOPLEFT", 10, -8)
-board.title:SetText("|cff00c7ffMark the pack|r")
+board.title:SetText("|cff8fd6ffMark the pack|r")
 board.hint = board:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 board.hint:SetPoint("TOPRIGHT", -28, -10)
 board.hint:SetText("drag here")
@@ -1103,6 +1103,10 @@ local function pack()
     end)
     return list
 end
+-- the looks of the pack in view, read from the nameplates (the same the board shows), for VoidDev's pull log: it read only
+-- the board's rows, so with the board switched off every pull was saved without looks (1500 of 1500, found 12-28).
+-- (Not VM:Pack: that one is the marking pack, unmarked mobs only.)
+VM.Looks = pack
 
 -- Auto in dungeons (the user, 2026-11-14: "all i have to do is check a checkmark"). Names are
 -- hidden there, but a mob's power type isn't: measured in Scarlet Monastery 11-14, 112 of 300 mobs
@@ -1942,7 +1946,7 @@ local function onUnitTooltip(tt)
     if not role then return end
     local color = "|cffbbbbff"
     for _, kd in pairs(KIND) do if kd.role == role then color = kd.color end end
-    tt:AddLine(("|cff00c7ffVoidMark:|r %s%s|r%s"):format(color, role, spell and (" (" .. spell .. ")") or ""))
+    VoidTipLines.Add(tt, ("|cff8fd6ffVoidMark:|r %s%s|r%s"):format(color, role, spell and (" (" .. spell .. ")") or ""))
     tt:Show()
 end
 if TooltipDataProcessor and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Unit then

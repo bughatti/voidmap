@@ -1,4 +1,5 @@
 if (select(2, ...) or {}).questOff then return end   -- VoidMap Parts.lua: the Quest guide part is off, or the old full VoidQuest still runs it
+local mapNS = select(2, ...) or {}   -- VoidMap's namespace: its data layer (ns.Quests ...; merge stage 4)
 ----------------------------------------------------------------------
 -- VoidQuest — GroupUp: ask other VoidQuest players on the same quest to group (WoW Forever)
 --
@@ -35,7 +36,7 @@ if (select(2, ...) or {}).questOff then return end   -- VoidMap Parts.lua: the Q
 -- rest of the session (refused, in memory).
 ----------------------------------------------------------------------
 local VQ = VoidQuest
-if not VQ.ForeverQuests then return end   -- WoW Forever only
+if not mapNS.Quests then return end   -- WoW Forever only
 
 local G = {}
 VQ.GroupUp = G
@@ -61,7 +62,7 @@ local function say(msg) VQ:Print(msg) end
 
 local function title(qid)
     return safe(C_QuestLog.GetTitleForQuestID, qid)
-        or (VQ.ForeverQuests[qid] and VQ.ForeverQuests[qid].title) or ("quest " .. qid)
+        or (mapNS.Quests[qid] and mapNS.Quests[qid].title) or ("quest " .. qid)
 end
 
 -- the zone a map belongs to (towns, caves and floors roll up)
@@ -118,7 +119,7 @@ local byNonce = {}    -- [nonce] = qid
 
 -- Can this quest offer "Ctrl-click: group up"? (tooltip hint)
 function G:CanOffer(qid)
-    return qid and S() and S():On() and VQ.ForeverQuests[qid] and onQuest(qid) and freeSlots() and not IsInInstance() and true or false
+    return qid and S() and S():On() and mapNS.Quests[qid] and onQuest(qid) and freeSlots() and not IsInInstance() and true or false
 end
 
 local function finishRound(qid, st, round)
@@ -169,7 +170,7 @@ end
 function G:Ask(qid)
     if not qid then return end
     if not (S() and S():On()) then say("Group up needs quest sharing on (VoidQuest settings)."); return end
-    if not VQ.ForeverQuests[qid] then return end
+    if not mapNS.Quests[qid] then return end
     if not onQuest(qid) then say(("Group up: %s is finished or not in your log."):format(title(qid))); return end
     if IsInInstance() then say("Group up works outside instances."); return end
     local slots, why = freeSlots()
@@ -218,11 +219,11 @@ end
 function G:SelfTest()
     local qid = C_SuperTrack and safe(C_SuperTrack.GetSuperTrackedQuestID)
     -- the tracked quest, else any unfinished quest in your log
-    if not (qid and qid ~= 0 and onQuest(qid) and VQ.ForeverQuests[qid]) then
+    if not (qid and qid ~= 0 and onQuest(qid) and mapNS.Quests[qid]) then
         qid = nil
         for i = 1, (safe(C_QuestLog.GetNumQuestLogEntries) or 0) do
             local info = safe(C_QuestLog.GetInfo, i)
-            if info and not info.isHeader and info.questID and VQ.ForeverQuests[info.questID] and onQuest(info.questID) then
+            if info and not info.isHeader and info.questID and mapNS.Quests[info.questID] and onQuest(info.questID) then
                 qid = info.questID
                 break
             end
@@ -299,7 +300,7 @@ StaticPopupDialogs["VOIDQUEST_GROUPUP"] = {
 }
 
 local function onQuestion(sender, to, qid, zone, x, y, n)
-    if not on() or charDB()[qid] or not VQ.ForeverQuests[qid] then return end
+    if not on() or charDB()[qid] or not mapNS.Quests[qid] then return end
     if not onQuest(qid) or IsInInstance() or IsInGroup() or ignored(sender) then return end
     if hereZone() ~= zone then return end
     local now = time()
@@ -327,7 +328,7 @@ local function onInvite(sender, to, n, qid, lvl, cls)
     end
     lastPopup = time()
     local className = (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[cls]) or cls:sub(1, 1) .. cls:sub(2):lower()
-    local text = ("|cff00c7ffVoidQuest|r\n\n%s (%d %s) is on |cffffd200%s|r in %s too.\nGroup up?"):format(
+    local text = ("|cff8fd6ffVoidQuest|r\n\n%s (%d %s) is on |cffffd200%s|r in %s too.\nGroup up?"):format(
         sender, lvl, className, title(qid), zoneName(hereZone()))
     popup = { nonce = n, from = sender, to = to, qid = qid }
     local dlg = StaticPopup_Show("VOIDQUEST_GROUPUP", text, nil, popup)
@@ -363,7 +364,7 @@ local function myQuestIDs()
     for i = 1, (safe(C_QuestLog.GetNumQuestLogEntries) or 0) do
         local info = safe(C_QuestLog.GetInfo, i)
         local q = info and not info.isHeader and info.questID
-        if q and VQ.ForeverQuests[q] and not safe(C_QuestLog.IsComplete, q) then
+        if q and mapNS.Quests[q] and not safe(C_QuestLog.IsComplete, q) then
             out[#out + 1] = q
             if #out >= CENSUS_IDS then break end
         end
@@ -441,7 +442,7 @@ local function onCensusList(sender, n, body)
     local q, count = {}, 0
     for id in body:gmatch("%d+") do
         id = tonumber(id)
-        if id and VQ.ForeverQuests[id] and not q[id] then q[id] = true; count = count + 1 end
+        if id and mapNS.Quests[id] and not q[id] then q[id] = true; count = count + 1 end
         if count >= CENSUS_IDS then break end
     end
     -- old answers make room first (Codex 11-12: they were never removed, so after 200 players in a

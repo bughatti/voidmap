@@ -224,7 +224,7 @@ if TooltipDataProcessor and Enum.TooltipDataType then
     TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tt)
         if tt ~= GameTooltip then return end
         local owner = tt:GetOwner()
-        if owner and owner.vqNote then tt:AddLine(owner.vqNote, 1, 1, 1, true) end
+        if owner and owner.vqNote then VoidTipLines.Add(tt, owner.vqNote, 1, 1, 1, true) end
     end)
 end
 local f = CreateFrame("Frame")
@@ -239,7 +239,7 @@ VoidQuestRewardAdvice = {
     Toggle = function()
         VoidMapQuestDB = VoidMapQuestDB or {}
         VoidMapQuestDB.rewardAdvice = not Enabled()
-        print(("|cff00c7ffVoidQuest|r reward advice %s."):format(Enabled() and "on" or "off"))
+        print(("|cff8fd6ffVoidQuest|r reward advice %s."):format(Enabled() and "on" or "off"))
         Annotate()
     end,
 }

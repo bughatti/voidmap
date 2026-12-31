@@ -18,7 +18,7 @@ end
 
 -- what each part's Open button does (nil = nothing to open right now)
 local OPEN = {
-    map = function() M:HideWindow(); if not WorldMapFrame:IsShown() then ToggleWorldMap() end end,
+    map = function() M:OpenMap() end,
     quest = function() M:OpenWindow("quest") end,
     gps = function() M:OpenWindow("gps") end,
     dungeon = function() M:OpenWindow("dungeon") end,
@@ -28,7 +28,7 @@ local function build(host)
     local P = CreateFrame("Frame", nil, host)
     P:SetAllPoints()
     local x = 16
-    local hd = K.Text(P, "GameFontNormal", "|cff00c7ffParts|r"); hd:SetPoint("TOPLEFT", x, -14)
+    local hd = K.Text(P, "GameFontNormal", "|cff8fd6ffParts|r"); hd:SetPoint("TOPLEFT", x, -14)
     local sub = K.Text(P, "GameFontDisableSmall", "Uncheck what you don't want. A part that's off runs nothing, and its settings are kept. A change takes a reload.")
     sub:SetPoint("TOPLEFT", x, -32); sub:SetPoint("RIGHT", -16, 0); sub:SetJustifyH("LEFT")
 
@@ -58,7 +58,7 @@ local function build(host)
     local bar = CreateFrame("Frame", nil, P)
     bar:SetHeight(30)
     bar:SetPoint("BOTTOMLEFT", x - 4, 36); bar:SetPoint("RIGHT", -12, 0)
-    K.Box(bar, { 0.04, 0.18, 0.24, 1 }, { K.A[1], K.A[2], K.A[3], 0.8 })
+    K.Box(bar, K.SEL, { K.A[1], K.A[2], K.A[3], 0.8 })
     bar.text = K.Text(bar, "GameFontHighlight"); bar.text:SetPoint("LEFT", 10, 0)
     bar.btn = K.Button(bar, "Reload now", 110, function() ReloadUI() end); bar.btn:SetPoint("RIGHT", -6, 0)
     P.bar = bar
@@ -87,4 +87,7 @@ local function build(host)
     return P
 end
 
+-- the map itself (second on the rail, after Now): clicking it swaps this window for the game's map at the same spot
+-- (Window\Main.lua M:ShowMapTab: one window with the map)
+M:AddTab({ key = "mapview", label = "Map", icon = "Interface\\Icons\\INV_Misc_Map_01", switch = function() return M:ShowMapTab() end })
 M:AddTab({ key = "home", label = "Home", icon = "Interface\\Icons\\INV_Misc_Gear_01", build = build, hub = true })

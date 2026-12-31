@@ -1,11 +1,12 @@
 ----------------------------------------------------------------------
--- Explore.lua — which areas you still have to discover (WoW Forever), shared by VoidMap (progress
--- view) and VoidQuest (route plan). The user, 2026-11-11: "do both, progress in voidmap and
+-- Explore.lua — which areas you still have to discover (WoW Forever), for VoidMap's progress view and its
+-- quest guide's route plan (one addon since the merge; a _shared/ file until 12-28). The user, 2026-11-11: "do both, progress in voidmap and
 -- explore on the route"; Explore Azeroth is a Legacy point ("Have a character with the Explore
 -- Azeroth achievement", the in-game challenge list).
 --
--- Shared file (_shared/, copied by tools/cmd/sync-libs): the newest VERSION loaded runs as
--- _G.VoidExplore. Needs ForeverAreas.lua (VoidForeverAreas: area centres by zone map).
+-- Runs as _G.VoidExplore. Where each area is and which map a zone is: VoidMap's ONE area list, Data/Areas.lua
+-- (ns.AREAS: the spot the GPS sends you to for that place; ns.ZONES), merge stage 4 D10, 12-28 (it read its own
+-- copy, ForeverAreas.lua, until then).
 --
 -- The achievements are found by name once (any category): "Explore Azeroth", the continents
 -- ("Explore Kalimdor", "Explore Eastern Kingdoms") and one per zone ("Explore Durotar").
@@ -16,8 +17,9 @@
 --   VoidExplore:Undiscovered(uiMap)-> { { name, map, x, y }, ... } (only areas with a known centre)
 --   VoidExplore:ZoneOf(uiMap)      -> the zone map a map rolls up to
 ----------------------------------------------------------------------
+local _, ns = ...
 if (select(4, GetBuildInfo()) or 0) >= 100000 then return end   -- WoW Forever only
-local VERSION = 1
+local VERSION = 2   -- (2: reads the data layer; above any old shared copy)
 if _G.VoidExplore and (_G.VoidExplore.version or 0) >= VERSION then return end
 
 local E = { version = VERSION }
@@ -67,13 +69,21 @@ local function zoneName(uiMap)
     return i and i.name
 end
 
+-- where an area is: [uiMap][lower-case name] = { x, y } (0..1), built once from the area list (first row of a name wins)
+local spots
 local function centre(uiMap, name)
-    local list = VoidForeverAreas and VoidForeverAreas.areas[uiMap]
-    if not list or not name then return nil end
-    local want = name:lower()
-    for _, a in ipairs(list) do
-        if a[1]:lower() == want then return a[2], a[3] end
+    if not uiMap or not name then return nil end
+    if not spots then
+        spots = {}
+        for _, a in ipairs(ns.AREAS or {}) do
+            local m = spots[a[2]] or {}
+            spots[a[2]] = m
+            local k = a[1]:lower()
+            if not m[k] then m[k] = { a[3] / 10000, a[4] / 10000 } end
+        end
     end
+    local s = spots[uiMap] and spots[uiMap][name:lower()]
+    if s then return s[1], s[2] end
 end
 
 -- one zone's areas, from its "Explore <zone>" achievement
@@ -126,7 +136,7 @@ function E:Overall()
                     if completed then c.zonesDone = c.zonesDone + 1 end
                     local zn = text:match("^Explore (.+)$") or text
                     c.zones[#c.zones + 1] = { name = zn, done = completed and true or false,
-                        map = VoidForeverAreas and VoidForeverAreas.zones[zn] }
+                        map = ns.ZONES and ns.ZONES[zn] }
                 end
             end
             out.conts[#out.conts + 1] = c

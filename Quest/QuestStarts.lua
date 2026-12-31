@@ -1,4 +1,5 @@
 if (select(2, ...) or {}).questOff then return end   -- VoidMap Parts.lua: the Quest guide part is off, or the old full VoidQuest still runs it
+local mapNS = select(2, ...) or {}   -- VoidMap's namespace: its data layer (ns.Givers, ns.Chains; merge stage 4)
 ----------------------------------------------------------------------
 -- VoidQuest — where quests start, learned from your own play (account-wide)
 --
@@ -27,7 +28,7 @@ local lastWindow   -- { t, how, npc }: the last quest / gossip window opened
 -- WoW Forever has its own seed (ForeverSeed.lua, nil on retail): it reuses Classic quest
 -- IDs whose givers stand somewhere else on retail's maps.
 local function Seed(qid)
-    local t = VQ.ForeverSeed or VQ.QuestSeed
+    local t = mapNS.Givers or VQ.QuestSeed
     return t and t[qid]
 end
 
@@ -46,9 +47,23 @@ local function crowdOver(s, h)
     return ((h.x or 0) - (s.x or 0)) ^ 2 + ((h.y or 0) - (s.y or 0)) ^ 2 > 0.02 ^ 2   -- 2% of the map apart
 end
 
+-- An item starts it (12-26, Burning Shadows): VoidMap's data layer says where the item comes from. Its spot is the
+-- NPC that drops it or the object it's in; never where someone opened it (those learned spots, own or shared, are
+-- skipped: they sent the user to an empty spot in Orgrimmar).
+local function itemStart(qid)
+    local D = mapNS.Data
+    return D and D.ItemStart and D.ItemStart(qid)
+end
+
 function S:Get(qid)
     if not qid then return nil end
+    local it = itemStart(qid)
+    if it then
+        if it.m then return { m = it.m, x = it.x, y = it.y, how = "item", item = it.item, from = it.from, src = it.src } end
+        return nil
+    end
     local own = VoidMapQuestDB and VoidMapQuestDB.starts and VoidMapQuestDB.starts[qid]
+    if own and own.how == "item" then return nil end   -- learned: an item started it (no place to go)
     if own then return own end
     local s = Seed(qid)
     local h = Heard(qid)
@@ -61,6 +76,9 @@ end
 -- starts), else the seed. nil when nobody has met them yet.
 function S:Giver(qid)
     if not qid then return nil end
+    -- an item starts it: "Eye of Burning Shadow (drops from Gazz'uz)", not whoever the quest window named
+    local itxt = itemStart(qid) and mapNS.Data.ItemStartText(qid)
+    if itxt then return itxt end
     local n = VoidMapQuestDB and VoidMapQuestDB.npcs and VoidMapQuestDB.npcs[qid]
     local st = VoidMapQuestDB and VoidMapQuestDB.starts and VoidMapQuestDB.starts[qid]
     local s = Seed(qid)
@@ -103,6 +121,12 @@ local function Learn(qid)
     local recent = Origin(qid)
     if recent and recent.shared then return end   -- shared by a party member: not where it starts
     local have = VoidMapQuestDB.starts[qid]
+    -- an item started it (the game names the item, QUEST_DETAIL): no spot, it's wherever you opened the item. Kept
+    -- as how = "item" (never shared), over an earlier wrong "object" / "auto" spot too.
+    if recent and recent.how == "item" then
+        VoidMapQuestDB.starts[qid] = { how = "item", item = recent.item, t = time() }
+        return
+    end
     -- first sighting wins, except that a real giver beats an earlier "auto"
     if have and not (have.how == "auto" and recent and recent.how == "npc") then return end
     local m = safe(C_Map.GetBestMapForUnit, "player")
@@ -152,10 +176,10 @@ end
 -- offered, what it held back and your raw standing then (VoidMapQuestCharDB.repOffers[npc], last 8
 -- distinct visits), so the real threshold can be measured. Logging only; nothing reads it in game yet.
 local function LogRepOffers(npc, offered, lvl)
-    local rules, F = VQ.ForeverRules, VQ.Forever
+    local rules, F = mapNS.Rules, VQ.Forever
     if not (rules and F and C_Reputation and C_Reputation.GetFactionDataByID) then return end
     local facs, held, any = {}, {}, false
-    for q in pairs(VQ.ForeverQuests) do
+    for q in pairs(mapNS.Quests) do
         local rr = rules[q]
         if rr and rr.rp and S:Giver(q) == npc then
             any = true
@@ -189,7 +213,7 @@ end
 -- With "the giver held it back at 810" this tells Neutral 810 from Unfriendly 810 (2026-11-25).
 local repFacs
 local function SaveRep()
-    local rules = VQ.ForeverRules
+    local rules = mapNS.Rules
     if not (rules and VoidMapQuestCharDB and C_Reputation and C_Reputation.GetFactionDataByID) then return end
     if not repFacs then
         repFacs = {}
@@ -213,14 +237,14 @@ local repEv = CreateFrame("Frame")
 repEv:RegisterEvent("PLAYER_ENTERING_WORLD")
 repEv:RegisterEvent("UPDATE_FACTION")
 repEv:SetScript("OnEvent", function()
-    if repPending or not VQ.ForeverQuests then return end
+    if repPending or not mapNS.Quests then return end
     repPending = true
     C_Timer.After(2, function() repPending = nil; SaveRep() end)
 end)
 
 -- Returns true when what's available changed (the zone list / map need a redraw).
 local function LearnLevels(npc, ids, complete)
-    if not (VQ.ForeverQuests and npc and VoidMapQuestDB and VoidMapQuestCharDB) then return false end
+    if not (mapNS.Quests and npc and VoidMapQuestDB and VoidMapQuestCharDB) then return false end
     local lvl = UnitLevel("player") or 0
     if lvl <= 0 then return false end
     VoidMapQuestDB.offerLevel = VoidMapQuestDB.offerLevel or {}
@@ -237,7 +261,7 @@ local function LearnLevels(npc, ids, complete)
     if not complete then return changed end
     local F = VQ.Forever
     LogRepOffers(npc, offered, lvl)
-    for q, r in pairs(VQ.ForeverQuests) do
+    for q, r in pairs(mapNS.Quests) do
         if not offered[q] and S:Giver(q) == npc and (not F or F:Eligible(r))
             and not safe(C_QuestLog.IsQuestFlaggedCompleted, q) and not safe(C_QuestLog.GetLogIndexForQuestID, q) then
             -- level still loading (0) = can't tell gray from blocked: learn nothing this time
@@ -267,7 +291,7 @@ local function ClearChainBlocks()
 end
 
 local function LearnOffers(event, npc, npcID)
-    if not (VQ.ForeverQuests and npc and VoidMapQuestDB) then return end
+    if not (mapNS.Quests and npc and VoidMapQuestDB) then return end
     local ids = {}
     if event == "GOSSIP_SHOW" then
         for _, q in ipairs(safe(C_GossipInfo.GetAvailableQuests) or {}) do ids[#ids + 1] = q.questID end
@@ -333,9 +357,14 @@ ev:SetScript("OnEvent", function(_, event, qid)
     local id = n and NpcID("npc") or nil
     lastWindow = { t = GetTime(), how = n and "npc" or "object", npc = n or nil, id = id, shared = shared }
     if event == "QUEST_DETAIL" then
+        -- QUEST_DETAIL's payload: the item that starts the quest, when you opened it from your bags (12-26: these were
+        -- saved as an "object" standing where you read the item)
+        local item = (type(qid) == "number" and not Secret(qid) and qid > 0) and qid or nil
+        if item then lastWindow.how, lastWindow.npc, lastWindow.id, lastWindow.item = "item", nil, nil, item end
         local q = safe(GetQuestID)
         if type(q) == "number" and q > 0 and not Secret(q) then
-            lastDetail = { qid = q, t = lastWindow.t, how = lastWindow.how, npc = lastWindow.npc, id = id, shared = shared }
+            lastDetail = { qid = q, t = lastWindow.t, how = lastWindow.how, npc = lastWindow.npc, id = lastWindow.id,
+                shared = shared, item = item }
         end
     end
     if n then LearnOffers(event, n, id) end

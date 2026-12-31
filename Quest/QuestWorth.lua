@@ -1,4 +1,5 @@
 if (select(2, ...) or {}).questOff then return end   -- VoidMap Parts.lua: the Quest guide part is off, or the old full VoidQuest still runs it
+local mapNS = select(2, ...) or {}   -- VoidMap's namespace: its data layer (ns.Quests ...; merge stage 4)
 -- VoidQuest: is this quest worth it for THIS character? (WoW Forever)
 --
 -- The user, 2026-11-09, after a Ravenholdt rogue quest: "how can we do tooltips ... to help
@@ -197,7 +198,7 @@ local gated
 local function Gated()
     if gated then return gated end
     gated = {}
-    for qid, r in pairs(VQ.ForeverQuests or {}) do
+    for qid, r in pairs(mapNS.Quests or {}) do
         local need = r[14]
         if need and need ~= "" then
             for f, v in need:gmatch("(%d+):(%d+)") do
@@ -215,7 +216,7 @@ local facCache = {}
 local function Faction(fid)
     local c = facCache[fid]
     if c then return c end
-    local name = VQ.ForeverFactions and VQ.ForeverFactions[fid]
+    local name = mapNS.QuestFactions and mapNS.QuestFactions[fid]
     local list = name and VQ.ForeverRep and VQ.ForeverRep[name]
     local s = { mine = 0, no = 0, total = 0, pending = 0, why = {} }
     local function consider(id, st)
@@ -240,7 +241,7 @@ local function Faction(fid)
     -- quests that open up at a standing: their rewards (and abilities) count too
     local F = VQ.Forever
     for _, g in ipairs(Gated()[fid] or {}) do
-        local r = VQ.ForeverQuests[g[1]]
+        local r = mapNS.Quests[g[1]]
         -- skip ones you've done (unless repeatable): they're nothing left to earn (Codex review)
         local done = not (r and (r[6] or ""):find("[dwr]")) and safe(C_QuestLog.IsQuestFlaggedCompleted, g[1])
         if r and not done and (not F or F:Eligible(r)) then
@@ -354,7 +355,7 @@ end
 -- tooltips show only what's for you).
 function W:FactionLine(fid, negatives, gain)
     if not VQ.ForeverRepScanned then return nil end   -- no scan shipped: don't guess
-    local name = VQ.ForeverFactions and VQ.ForeverFactions[fid]
+    local name = mapNS.QuestFactions and mapNS.QuestFactions[fid]
     if not name then return nil end
     local mine = MyStanding(fid)
     if mine and mine >= 8 then return nil end         -- already Exalted: nothing more to earn
@@ -405,7 +406,7 @@ local dungeonZones
 local function DungeonZones()
     if dungeonZones then return dungeonZones end
     local tot, dr = {}, {}
-    for _, r in pairs(VQ.ForeverQuests or {}) do
+    for _, r in pairs(mapNS.Quests or {}) do
         local z = r[2]
         if z and z > 0 then
             tot[z] = (tot[z] or 0) + 1
@@ -426,7 +427,7 @@ end
 local function QuestKind(r)
     local f = r[6] or ""
     local inDungeonZone = DungeonZones()[r[2]]
-    local zname = inDungeonZone and VQ.ForeverNames and VQ.ForeverNames[r[2]] or nil
+    local zname = inDungeonZone and mapNS.QuestNames and mapNS.QuestNames[r[2]] or nil
     if f:find("R") then return "raid", zname end
     if f:find("D") or (inDungeonZone and f:find("E")) then return "dungeon", zname end
     if f:find("E") then return "elite" end
@@ -459,7 +460,7 @@ W.BagText = BagText
 -- Payoffs of one quest for you: adds short texts to out. Returns true while some reward's
 -- item data is still loading (then the answer isn't final).
 local function Payoffs(qid, out)
-    local r = VQ.ForeverQuests and VQ.ForeverQuests[qid]
+    local r = mapNS.Quests and mapNS.Quests[qid]
     if not r then return false end
     local pending = false
     local spell = r[13]
@@ -508,7 +509,7 @@ function W:ChainLine(qid)
         local a = queue[head]
         head = head + 1
         for b, v in pairs(C.NextOf(a)) do
-            local r = VQ.ForeverQuests and VQ.ForeverQuests[b]
+            local r = mapNS.Quests and mapNS.Quests[b]
             -- dailies / repeatables (Syndicate Emblems after The Manor, Ravenholdt) aren't the chain
             if not seen[b] and r and not (r[6] or ""):find("[dwr]") and (not F or F:Eligible(r))
                 and not safe(C_QuestLog.IsQuestFlaggedCompleted, b) then
@@ -554,14 +555,14 @@ end
 ----------------------------------------------------------------------
 function W:Lines(qid, negatives)
     local lines, good = {}, false
-    if not qid or not (VQ.ForeverQuests and VQ.ForeverQuests[qid]) then return lines, false, {}, false end
+    if not qid or not (mapNS.Quests and mapNS.Quests[qid]) then return lines, false, {}, false end
     local own = {}
     local pending = Payoffs(qid, own)
     if #own > 0 then good = true end
     local chain, cgood, cpend = self:ChainLine(qid)
     if cpend then pending = true end
     if chain then lines[#lines + 1] = chain; good = good or cgood end
-    local r = VQ.ForeverQuests[qid]
+    local r = mapNS.Quests[qid]
     local gains = {}
     for f, v in (r[12] or ""):gmatch("(%d+):(%-?%d+)") do
         v = tonumber(v)
@@ -635,7 +636,7 @@ local function ShowBox()
         if box then box:Hide() end
         return
     end
-    local r = VQ.ForeverQuests and VQ.ForeverQuests[qid]
+    local r = mapNS.Quests and mapNS.Quests[qid]
     if not r then   -- not a WoW Forever quest we know: nothing to judge
         if box then box:Hide() end
         return
@@ -698,12 +699,12 @@ local function ShowBox()
     b:ClearAllPoints()
     b:SetPoint("TOPLEFT", QuestFrame, "TOPRIGHT", 4, -2)
     if good then
-        b.title:SetText("|cff00c7ffVoidQuest:|r |cff3ddc84worth it for you|r")
+        b.title:SetText("|cff8fd6ffVoidQuest:|r |cff3ddc84worth it for you|r")
     elseif pending then
         -- item data still on its way: no verdict yet (refreshed when it arrives)
-        b.title:SetText("|cff00c7ffVoidQuest:|r |cffbbbbbbchecking the rewards...|r")
+        b.title:SetText("|cff8fd6ffVoidQuest:|r |cffbbbbbbchecking the rewards...|r")
     else
-        b.title:SetText("|cff00c7ffVoidQuest:|r |cffbbbbbbnothing lasting for you|r")
+        b.title:SetText("|cff8fd6ffVoidQuest:|r |cffbbbbbbnothing lasting for you|r")
     end
     local body = {}
     -- first: dungeon / raid / elite / regular

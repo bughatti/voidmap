@@ -1,4 +1,5 @@
 if (select(2, ...) or {}).questOff then return end   -- VoidMap Parts.lua: the Quest guide part is off, or the old full VoidQuest still runs it
+local mapNS = select(2, ...) or {}   -- VoidMap's namespace: its data layer (ns.Givers, ns.Chains; merge stage 4)
 ----------------------------------------------------------------------
 -- VoidQuest — quest chains + grey quest grading (part 1: your own characters)
 -- The user, 2026-11-06: grey quests in the log, "are they needed for a future dungeon
@@ -259,7 +260,7 @@ end
 -- machine from collected data: confirmed links and probable ones from quest history).
 local function NextOf(a)
     local out = {}
-    for b, v in pairs((VQ.ForeverChains and VQ.ForeverChains[a]) or {}) do out[b] = v end
+    for b, v in pairs((mapNS.Chains and mapNS.Chains[a]) or {}) do out[b] = v end
     for b, v in pairs(DB()[a] or {}) do
         v = math.max(1, math.min(2, tonumber(v) or 1))
         if v > (out[b] or 0) then out[b] = v end
@@ -281,7 +282,7 @@ function C:Earlier(qid)
                 if (tonumber(v) or 0) >= 2 then prevList[b] = prevList[b] or {}; table.insert(prevList[b], a) end
             end
         end
-        for a, t in pairs(VQ.ForeverChains or {}) do add(a, t) end
+        for a, t in pairs(mapNS.Chains or {}) do add(a, t) end
         for a, t in pairs(DB()) do add(a, t) end
     end
     local ps = prevList[qid]
@@ -377,7 +378,7 @@ function C:Important(qid) return qid and self:Grade(qid) == "keep" or false end
 local function HasPrev(q)
     if not prevOf then
         prevOf = {}
-        for _, t in pairs(VQ.ForeverChains or {}) do for b in pairs(t) do prevOf[b] = true end end
+        for _, t in pairs(mapNS.Chains or {}) do for b in pairs(t) do prevOf[b] = true end end
         for _, t in pairs(DB()) do for b in pairs(t) do prevOf[b] = true end end
     end
     return prevOf[q] == true
@@ -417,10 +418,10 @@ end
 
 -- /vq chains: grey quests in your log with their grade, and how many links are known.
 function C:List()
-    local p = "|cff00c7ffVoidQuest|r "
+    local p = "|cff8fd6ffVoidQuest|r "
     local links, shipped = 0, 0
     for _, t in pairs(DB()) do for _ in pairs(t) do links = links + 1 end end
-    for _, t in pairs(VQ.ForeverChains or {}) do for _ in pairs(t) do shipped = shipped + 1 end end
+    for _, t in pairs(mapNS.Chains or {}) do for _ in pairs(t) do shipped = shipped + 1 end end
     local any = false
     for i = 1, (safe(C_QuestLog.GetNumQuestLogEntries) or 0) do
         local info = safe(C_QuestLog.GetInfo, i)

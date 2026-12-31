@@ -23,7 +23,7 @@ ns.G = G
 G.FOREVER = (select(4, GetBuildInfo()) or 0) < 100000
 
 function G:Print(msg)
-    DEFAULT_CHAT_FRAME:AddMessage("|cff00c7ff[VoidMap GPS]|r " .. tostring(msg))
+    DEFAULT_CHAT_FRAME:AddMessage("|cff8fd6ff[VoidMap GPS]|r " .. tostring(msg))
 end
 
 -- The player's faction letter as VoidDB writes it (A / H).

@@ -33,7 +33,7 @@ local function build(host)
             { "note", "Settings are per character." },
         } },
     }, 420)
-    local open = K.Button(page, "Open the map", 130, function() M:HideWindow(); if not WorldMapFrame:IsShown() then ToggleWorldMap() end end)
+    local open = K.Button(page, "Open the map", 130, function() M:OpenMap() end)
     open:SetPoint("BOTTOMLEFT", 16, 14)
     local reset = K.Button(page, "Default spot and size", 170, function() H.ResetGeo() end)
     reset:SetPoint("LEFT", open, "RIGHT", 8, 0)
@@ -46,5 +46,5 @@ local function build(host)
     return page
 end
 
-M:AddTab({ key = "map", label = "World map", icon = "Interface\\Icons\\INV_Misc_Map02", build = build, hub = true,
+M:AddTab({ key = "map", label = "Map settings", icon = "Interface\\Icons\\INV_Misc_Map02", build = build, hub = true,
     available = function() return M.Hub ~= nil end })

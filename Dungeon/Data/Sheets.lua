@@ -14,7 +14,7 @@
 -- Researched 2026-10-20 against the Oct 8 / Oct 16 beta builds (cap 30).
 -- Re-checked 2026-11-13 against post-launch sources
 --   (research_notes/forever-dungeon-audit-1..3.md). Level ranges now follow
---   VoidDB (VoidDungeon/Data/Entrances.lua). Text ending in
+--   VoidDB (VoidMap/Data/Entrances.lua). Text ending in
 --   "(one source, unconfirmed)" comes from a single guide only.
 ----------------------------------------------------------------------
 if (select(2, ...) or {}).dungeonOff then return end   -- VoidMap Dungeon/Gate.lua: retail, or the old VoidDungeon addon is still running

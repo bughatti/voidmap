@@ -85,7 +85,9 @@ local function GamePOIs(mapID)
     end
     return out
 end
+local function enemyCity(mapID) return ns.Data and ns.Data.EnemyCity and ns.Data.EnemyCity(mapID) end
 local function hasSpotsOn(qid, mapID)
+    if enemyCity(mapID) then return false end   -- (the other faction's town: Data/Lookup.lua)
     local Sh = VQ.Share
     for _, r in ipairs(VQ.ForeverMobs[qid] or {}) do
         local s = VQ.ForeverSpawns[r[2]]
@@ -142,6 +144,7 @@ function M:DotsFor(mapID)
 end
 
 function M:AddQuestDots(out, qid, mapID)
+    if enemyCity(mapID) then return end
     local refs = VQ.ForeverMobs[qid] or {}   -- none: learned mobs (below) can still mark it
     local title = safe(C_QuestLog.GetTitleForQuestID, qid) or ""
     local objs = Objectives(qid)
@@ -725,7 +728,7 @@ local function TipLine(tt)
     if not unit or secret(unit) or UnitIsPlayer(unit) or QuestInfo(unit) then return end
     local npc = NpcID(unit)
     for _, q in ipairs((npc and DataQuests(npc)) or {}) do
-        tt:AddLine("|TInterface\\Cursor\\Attack:0|t " .. (q.tip or q.text), 1, 0.85, 0.2, true)
+        VoidTipLines.Add(tt, "|TInterface\\Cursor\\Attack:0|t " .. (q.tip or q.text), 1, 0.85, 0.2, true)
     end
 end
 if TooltipDataProcessor and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Unit then

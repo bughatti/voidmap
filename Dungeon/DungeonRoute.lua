@@ -14,6 +14,30 @@
 if (select(2, ...) or {}).dungeonOff then return end   -- VoidMap Dungeon/Gate.lua: retail, or the old VoidDungeon addon is still running
 local _, ns = ...
 local J = ns.J
+
+-- The live dungeon map (this file's Locate: it steers the game's hidden waypoint marker to find you) steps aside
+-- when another dungeon map addon that steers the same marker is loaded: two would fight over it and both go wrong
+-- (memory project-dungeon-live-position: owed before going public, built 12-28). Kept here, not in the generated
+-- Data/GameMaps.lua, so it stays when that file is regenerated or its private lock goes. Said once per session.
+local OTHER_MARKER_ADDONS = { "DungeonNav" }
+function ns.LiveOtherAddon()
+    if not (C_AddOns and C_AddOns.IsAddOnLoaded) then return nil end
+    for _, a in ipairs(OTHER_MARKER_ADDONS) do if C_AddOns.IsAddOnLoaded(a) then return a end end
+end
+local toldOther
+-- may the live map run (for dungeon d, when given)?
+function ns.LiveOK(d)
+    if not (ns.LiveAllowed and ns.LiveAllowed()) then return false end
+    if ns.LiveOtherAddon() then
+        if d and ns.LiveMaps and ns.LiveMaps[d.name] and not toldOther then
+            toldOther = true
+            J:Print("another dungeon map addon is running, so VoidMap's live dungeon map stays off (both would steer the same hidden marker).")
+        end
+        return false
+    end
+    return true
+end
+
 local R = {}
 ns.DRoute = R
 
@@ -65,10 +89,43 @@ local function bySide(base, name)
     end
 end
 
+-- No planned route (every live dungeon but the few in Data/Routes.lua): its LIVE map's bosses in the map's own order
+-- make one, so every live dungeon gets a Next boss and the walked line to it (the user 12-28: "we were still building
+-- maps for the GPS inside the dungeon ... there's still work to be done"). The numbered rows only; a rare or a summon is
+-- optional, so it never holds the route up. Only while the live map may show (ns.LiveOK: private for now).
+local autoRoutes = {}
+-- bosses that only show at the end of a dungeon's event (checked facts): Mutanus the Devourer comes after the Disciple
+-- of Naralex's escort in Wailing Caverns
+local LAST_BOSS = { [3654] = true }
+local function autoRoute(cur)
+    local key = cur and ns.LiveMaps and ns.LiveMaps[cur.name]
+    local a = key and ns.Atlas and ns.Atlas[key]
+    if not (a and a.rows and ns.LiveOK and ns.LiveOK(cur)) then return nil end
+    if autoRoutes[key] ~= nil then return autoRoutes[key] or nil end
+    -- a real fight only: a boss encounter (enc) or a rare. Not a friendly NPC the map numbers too (Wailing Caverns' Disciple
+    -- of Naralex is its "1": the route would wait on him all run). A wanderer ("Varies"), a rare, a summon: optional.
+    -- A boss that only comes at the very end (an event: Mutanus after the Naralex escort) goes last.
+    local steps, last, seen = {}, {}, {}
+    for _, r in ipairs(a.rows) do
+        local name = type(r[2]) == "string" and r[2] or ""
+        if r.npc and not seen[r.npc] and (r.enc or r.rare) then
+            seen[r.npc] = true
+            local opt = r.rare or name:find("Rare") or name:find("Varies") or name:find("Summon") or name:find("Optional")
+            local s = { map = key, npc = r.npc, label = (name:gsub("%s*%(.-%)", "")), opt = opt and true or nil }
+            if LAST_BOSS[r.npc] then last[#last + 1] = s else steps[#steps + 1] = s end
+        end
+    end
+    for _, s in ipairs(last) do steps[#steps + 1] = s end
+    autoRoutes[key] = #steps > 0 and { side = "bosses in map order", start = "main", steps = steps, auto = true } or false
+    return autoRoutes[key] or nil
+end
+R.AutoRoute = autoRoute   -- (tests)
+
 -- goal = true: a run for one boss ("Willey run"), only when you pick it yourself
 function R.For(cur)
     local base = cur and ns.Routes and ns.Routes[cur.name] or nil
-    if not (base and base.others) then return base end
+    if not base then return autoRoute(cur) end
+    if not base.others then return base end
     local pref = bySide(base, VoidMapDungeonDB and VoidMapDungeonDB.routeSide and VoidMapDungeonDB.routeSide[cur.name])
     if inside() then
         local rt = bySide(base, J.RunSide and J:RunSide())
@@ -239,24 +296,10 @@ function R:Draw(canvas, mapTex, size, key)
     if not ((m and m.img and mapTex:IsShown()) or view) then return end
     local scale = size / 512
     local li, bi = 0, 0
-    local function seg(x1, y1, x2, y2, th, r, g, b, a)
-        li = li + 1
-        local l = lines[li]
-        if not l then
-            l = layer:CreateLine(nil, "ARTWORK")
-            lines[li] = l
-        end
-        l:SetThickness(th)
-        l:SetColorTexture(r, g, b, a)
-        l:SetStartPoint("TOPLEFT", mapTex, x1 * scale, -y1 * scale)
-        l:SetEndPoint("TOPLEFT", mapTex, x2 * scale, -y2 * scale)
-        l:Show()
-    end
-    -- a one-off way (Data/Way.lua, the user 2026-11-19: "redraw a red line the way i need to go"): thick bright red,
-    -- drawn first so the route's own legs don't hide it... then drawn again on top below
-    local way = ns.Way and J.cur and ns.Way.dungeon == J.cur.name and ns.Way or nil
-    if not route and not way then return end
-    route = route or { steps = {} }
+    -- (the old one-off red line from Data/Way.lua went 12-28: that file isn't loaded since the dungeon guide moved into
+    -- VoidMap, and ns.Way is now VoidMap's one arrow owner, so the branch could never run. A way to a boss is the live
+    -- map's walked line now.)
+    if not route then return end
     for i, s0 in ipairs(route.steps) do
         local s = s0
         if view then s = view[i] end
@@ -300,30 +343,6 @@ function R:Draw(canvas, mapTex, size, key)
         kb:SetPoint("TOPLEFT", mapTex, "TOPLEFT", 6, -6)
         kb:Show()
     end
-    -- the one-off way on top: a dark edge, then bright red
-    if way then
-        for _, sgm in ipairs(way.segs) do
-            if sgm.map == key then
-                local ln = sgm.line
-                for p = 1, #ln - 3, 2 do seg(ln[p], ln[p + 1], ln[p + 2], ln[p + 3], 8, 0, 0, 0, 0.7) end
-                for p = 1, #ln - 3, 2 do seg(ln[p], ln[p + 1], ln[p + 2], ln[p + 3], 5, 1, 0.1, 0.1, 1) end
-            end
-        end
-        -- one-off marks (Maraudon's Vylestem Vines, 2026-11-19): bright green numbered dots, walking order
-        for _, mk in ipairs(way.marks or {}) do
-            if mk.map == key then
-                bi = bi + 1
-                local b = badge(bi)
-                b:ClearAllPoints()
-                b:SetPoint("CENTER", mapTex, "TOPLEFT", mk.x * scale, -mk.y * scale)
-                b:SetSize(17, 17)
-                b.bg:SetVertexColor(0.1, 0.75, 0.15, 1)
-                b.t:SetText(mk.n)
-                b.t:SetTextColor(1, 1, 1)
-                b:Show()
-            end
-        end
-    end
 end
 
 ----------------------------------------------------------------------
@@ -334,8 +353,8 @@ function R:PathEntries(out)
     if not route then return false end
     out[#out + 1] = { head = "Best route" .. (route.side and (": " .. route.side:lower()) or "") }
     -- more than one way in: say which one and let a click switch it
-    local base = ns.Routes[J.cur.name]
-    if base.others then
+    local base = ns.Routes and ns.Routes[J.cur.name]
+    if base and base.others then
         local why = not inside() and "the way you plan to go in"
             or (J.RunSide and J:RunSide()) and "the way this run went in" or "the usual way, until we see where you went in"
         out[#out + 1] = { text = route.side .. " (" .. why .. ").  |cff8cc8ffClick: show " ..
@@ -879,6 +898,31 @@ local function finished(state, now)
     if state == "good" then
         run.goods = (run.goods or 0) + 1
         run.lastGood = now
+        -- (private, VoidDev only: one good fix a second with the camera's height, pitch and zoom, so a dungeon's levels can
+        -- be told apart; the user 12-28 in Wailing Caverns: the line led into a wall that's another level. VoidDevDB.liveZ)
+        local dev = rawget(_G, "VoidDevDB")
+        -- (every good fix while a sonar scan runs: VoidDev Sonar.lua, 12-28; 4 a second while you move: walls pushing the
+        -- camera in as you run are the scanner too, the user 12-28: "how we can do this type of scan while someone is moving")
+        local mv = IsPlayerMoving and IsPlayerMoving()
+        if hidden(mv) then mv = true end
+        local gap = mv and 0.25 or 1
+        if type(dev) == "table" and (rawget(_G, "VoidDevSonarActive") or now - (run.zAt or 0) >= gap) then
+            run.zAt = now
+            dev.liveZ = dev.liveZ or {}
+            local list = dev.liveZ[run.key]
+            if not list then list = {}; dev.liveZ[run.key] = list end
+            if #list < 60000 then
+                local sub = GetSubZoneText and GetSubZoneText() or ""
+                if hidden(sub) then sub = "?" end
+                -- (8th field 12-28: the camera's direction, so a wall pushing the camera in can be told apart by direction)
+                -- 9th: the time to 1/100 s (the path between fixes); 10th: your speed (0 = standing; the game's, 7 if it hides it)
+                local sp = GetUnitSpeed and GetUnitSpeed("player")
+                if hidden(sp) or type(sp) ~= "number" then sp = mv and 7 or 0 end
+                -- 11th: the solve's focal length as a share of the screen width (the field of view, for painting the 3D map from
+                -- the recordings, 12-28)
+                list[#list + 1] = ("%d,%.1f,%.1f,%.1f,%.3f,%.1f,%s,%.3f,%.2f,%.1f,%.4f"):format(time(), q[1], q[2], q[3], q[5] or 0, GetCameraZoom() or 0, sub, q[4] or 0, now, sp, (q[6] or 0) / math.max(1, WorldFrame:GetWidth() * WorldFrame:GetEffectiveScale()))
+            end
+        end
         run.view = LOC.Useful(LOC.NODES, q, GetCameraZoom())
         -- the way you're going, smoothed over ~0.5 s: one answer's speed is too rough to push the dot with (12-22 jitter)
         local vn, vw = q[9], q[10]
@@ -1037,7 +1081,7 @@ end
 function LOC.Want(who, on)
     wanted[who] = on and true or nil
     local d = J.inside
-    local key = d and ns.LiveMaps and ns.LiveAllowed and ns.LiveAllowed() and ns.LiveMaps[d.name]
+    local key = d and ns.LiveMaps and ns.LiveOK and ns.LiveOK(d) and ns.LiveMaps[d.name]
     local g = key and ns.GameMaps and ns.GameMaps[key]
     if LOC.blocked and GetTime() - LOC.blocked > 20 then LOC.blocked = nil end   -- the game may have hidden it for a moment only
     local can = g and next(wanted) and not LOC.blocked and not LOC.broken and not (VoidMapDungeonDB and VoidMapDungeonDB.liveOff)

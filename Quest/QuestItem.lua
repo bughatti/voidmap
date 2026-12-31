@@ -305,7 +305,7 @@ for i = 1, MAX do
     b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     b.border = b:CreateTexture(nil, "BACKGROUND")
     b.border:SetPoint("TOPLEFT", -2, 2); b.border:SetPoint("BOTTOMRIGHT", 2, -2)
-    b.border:SetColorTexture(0.0, 0.78, 1.0, 0.8)
+    b.border:SetColorTexture(0.56, 0.84, 1, 0.8)
     b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
     b.count:SetPoint("BOTTOMRIGHT", -1, 2)
     b.cd = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate"); b.cd:SetAllPoints()
@@ -399,9 +399,9 @@ VQ.QuestItem = { Update = update, QuestText = questText, LearnedFor = learnedFor
 -- near enough to show.
 VQ.QuestItemDebug = function()
     local list = pickEntries(true)
-    if #list == 0 then print("|cff00c7ffVoidQuest|r no quest items found (log or bags)") end
+    if #list == 0 then print("|cff8fd6ffVoidQuest|r no quest items found (log or bags)") end
     for n, e in ipairs(list) do
-        print(("|cff00c7ffVoidQuest|r %d. %s for %s: %s yd (%s) - %s"):format(n, e.link or e.item,
+        print(("|cff8fd6ffVoidQuest|r %d. %s for %s: %s yd (%s) - %s"):format(n, e.link or e.item,
             e.qid and (safe(C_QuestLog.GetTitleForQuestID, e.qid) or e.qid) or "?",
             e.d and math.floor(math.sqrt(e.d)) or "?", e.how or "linked by the quest log",
             e.near and "|cff3ddc84shown|r" or "|cff888888hidden, not near|r"))

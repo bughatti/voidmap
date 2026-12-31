@@ -53,11 +53,17 @@ local function dbg(fmt, ...) if VoidSpy and VoidSpy.Log then VoidSpy:Log("VoidQu
 
 VoidQuest = {}
 local VQ = VoidQuest
+-- PUBLIC for other Void addons (VoidBars' gear planner reads VoidQuest.ForeverQuests / ForeverNames, released 2.1.0):
+-- the SAME tables as VoidMap's data layer (Data/QuestInfo.lua, merge stage 4, 12-26), not a copy. Inside VoidMap read ns.Quests.
+VQ.ForeverQuests, VQ.ForeverNames, VQ.ForeverFactions = ns.Quests, ns.QuestNames, ns.QuestFactions
+VQ.ForeverMobs, VQ.ForeverSpawns, VQ.ForeverSpawnsOurs, VQ.ForeverMobNames = ns.Targets, ns.Spawns, ns.SpawnsOurs, ns.MobNames   -- (Data/Mobs.lua, 12-28)
+VQ.ForeverRep, VQ.ForeverRepScanned = ns.Rep, ns.RepScanned   -- (Data/Rep.lua, 12-28)
+VQ.ForeverBags = ns.ForeverBags   -- (ForeverBags.lua, a shared file VoidBags carries too; 12-28)
 
 -- Palette (matches VoidUI cyan accent)
 VQ.palette = {
-    accent     = { 0.00, 0.78, 1.00 },
-    accentDim  = { 0.00, 0.78, 1.00, 0.3 },
+    accent     = { 0.56, 0.84, 1 },
+    accentDim  = { 0.56, 0.84, 1, 0.3 },
     green      = { 0.10, 0.80, 0.35 },
     yellow     = { 1.00, 0.82, 0.00 },
     red        = { 0.85, 0.20, 0.20 },
@@ -90,7 +96,7 @@ end
 -- Utility helpers
 ----------------------------------------------------------------------
 function VQ:Print(msg)
-    DEFAULT_CHAT_FRAME:AddMessage("|cff00c7ff[VoidQuest]|r " .. tostring(msg))
+    DEFAULT_CHAT_FRAME:AddMessage("|cff8fd6ff[VoidQuest]|r " .. tostring(msg))
 end
 
 function VQ:CreateBackdrop(frame, alpha)
@@ -165,7 +171,7 @@ function VQ:ShowCopy(title, text)
         sel:SetScript("OnClick", function() eb:SetFocus(); eb:HighlightText() end)
         VQ._copyFrame = f
     end
-    f.titleFS:SetText("|cff00c7ff" .. tostring(title or "VoidQuest") .. "|r")
+    f.titleFS:SetText("|cff8fd6ff" .. tostring(title or "VoidQuest") .. "|r")
     f.eb:SetText(text)
     f:Show(); f.eb:SetFocus(); f.eb:HighlightText()
 end
@@ -199,7 +205,7 @@ SlashCmdList["VOIDQUEST"] = function(msg)
         if VQ.Guide and VQ.Guide.ToggleQuestLog then VQ.Guide:ToggleQuestLog() end
     elseif msg == "book" then
         if VQ.Book then VQ.Book:Toggle() else VQ:Print("the Quest Book is for WoW Forever.") end
-    elseif msg == "fz" or (VQ.ForeverQuests and (msg == "zone" or msg == "zones")) then
+    elseif msg == "fz" or (ns.Quests and (msg == "zone" or msg == "zones")) then
         if VQ.Forever then VQ.Forever:Toggle() end   -- WoW Forever: every quest in the zone
     elseif msg == "zones" or msg == "zone" or msg == "leveling" then
         if VQ.Zones then VQ.Zones:ToggleWindow() end

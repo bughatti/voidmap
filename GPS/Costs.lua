@@ -14,6 +14,10 @@
 --         pay = true when it's bought with something other than gold }
 --   VoidGPS.Costs:Standing() -> your Merchant's Favor, your ACA standing label, its rank (1-8)
 --   VoidGPS.Costs:RepRank(label) -> 1 (Hated) .. 8 (Exalted)
+--   VoidGPS.Costs:RankWith(faction) -> your standing with that faction, 1-8 (nil / the ACA = Standing's), or nil
+--
+-- Not seen yet: the standing an item needs comes from VoidMap's shipped list (Data/Rep.lua ns.Rep, the game's own
+-- tooltips scanned once; merge stage 4 D13, 12-28): seen = false, the same answer opening the vendor would give.
 ----------------------------------------------------------------------
 local _, mapNS = ...
 if not mapNS.gpsOn then return end   -- VoidMap Parts.lua: the GPS part is off, or the old full VoidGPS still runs it
@@ -67,11 +71,33 @@ function C:Offer(vendor, map, item, kind)
         if rec.favor then t[#t + 1] = (type(rec.favor) == "number" and (rec.favor .. " ") or "") .. "Merchant's Favor" end
         if rec.other then t[#t + 1] = rec.other end
         if rec.rep then t[#t + 1] = rec.rep .. (rec.repFaction and (" with " .. rec.repFaction) or "") end
-        return { favor = rec.favor, rep = rec.rep, other = rec.other, seen = true,
+        return { favor = rec.favor, rep = rec.rep, repFaction = rec.repFaction, other = rec.other, seen = true,
                  pay = (rec.favor or rec.other) and true or false, note = table.concat(t, ", ") }
     end
-    if kind == "r" and C.ACA[vendor] == map then return { favor = true, seen = false, pay = true } end
+    local fav = kind == "r" and C.ACA[vendor] == map
+    local need = C:ShippedRep(item)
+    if need then
+        return { favor = fav or nil, rep = need.rep, repFaction = need.faction, seen = false, pay = fav or false,
+                 note = (fav and "Merchant's Favor, " or "") .. need.rep .. " with " .. need.faction }
+    end
+    if fav then return { favor = true, seen = false, pay = true } end
     return nil
+end
+
+-- the standing a vendor item needs from the shipped list: { rep = "Honored", faction = "Timbermaw Hold" } or nil
+-- (item -> faction + standing built once; no item is under two factions in the list, checked 12-28)
+local shipped
+function C:ShippedRep(item)
+    if not shipped then
+        shipped = {}
+        for fac, list in pairs(ns.Rep or {}) do
+            for i = 1, #list - 1, 2 do
+                local label = _G["FACTION_STANDING_LABEL" .. tostring(list[i + 1])]
+                if label then shipped[list[i]] = { rep = label, faction = fac } end
+            end
+        end
+    end
+    return item and shipped[item]
 end
 
 -- "Requires Azeroth Commerce Authority - Friendly" in the vendor's item tooltip
@@ -188,6 +214,35 @@ function C:Standing()
     end
     local label = d and d.reaction and _G["FACTION_STANDING_LABEL" .. d.reaction]
     return have, label, d and d.reaction
+end
+
+-- your standing with any faction, 1-8 (a reputation a vendor item needs is with ITS faction: Timbermaw, Argent Dawn...;
+-- the shipped list gives every one since 12-28, so comparing them all with the ACA standing was wrong), nil = not known
+-- Faction IDs are the game's constants, but the list only shows factions under OPEN headers (Codex Sol 12-28): every name
+-- -> ID seen in it is kept account-wide (VoidMapGPSDB.factionIDs), so a faction is read by ID later even with its header
+-- collapsed. One never seen in the list = not known (nil). A miss isn't looked for again for 30 s (the planner asks per vendor).
+local missAt = {}
+local function facIDs()
+    if not VoidMapGPSDB then return {} end
+    VoidMapGPSDB.factionIDs = VoidMapGPSDB.factionIDs or {}
+    return VoidMapGPSDB.factionIDs
+end
+function C:RankWith(faction)
+    if not faction or faction == C.FACTION then return select(3, C:Standing()) end
+    local ids = facIDs()
+    local d = ids[faction] and C_Reputation and C_Reputation.GetFactionDataByID and safe(C_Reputation.GetFactionDataByID, ids[faction])
+    local now = GetTime and GetTime() or 0
+    if not d and C_Reputation and C_Reputation.GetNumFactions and not (missAt[faction] and now - missAt[faction] < 30) then
+        for i = 1, (safe(C_Reputation.GetNumFactions) or 0) do
+            local f = safe(C_Reputation.GetFactionDataByIndex, i)
+            if f and type(f.name) == "string" and type(f.factionID) == "number" and f.factionID > 0 and (not f.isHeader or f.isHeaderWithRep) then
+                ids[f.name] = f.factionID
+                if f.name == faction then d = f end
+            end
+        end
+        if not d then missAt[faction] = now end
+    end
+    return d and d.reaction
 end
 
 local ev = CreateFrame("Frame")

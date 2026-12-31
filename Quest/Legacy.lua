@@ -259,16 +259,14 @@ local CLASS_NAMES = { DRUID = "Druid", HUNTER = "Hunter", MAGE = "Mage", PALADIN
 local CLASS_BY_NAME = {}
 for k, v in pairs(CLASS_NAMES) do CLASS_BY_NAME[v] = k end
 
--- the challenge text names some dungeons differently from the dungeon list ("Dire Maul: North" / "Dire Maul (North)")
+-- a challenge's dungeon from VoidMap's one dungeon list (Data/Entrances.lua via ns.Data.Dungeon, which also reads the
+-- challenge texts' spellings: "Dire Maul: North" = "Dire Maul (North)"). It used to read its own generated copy
+-- (LegacyData.lua, first entrance only; merge stage 4, 12-26). -> { min, max, size, m, x, y }, name | nil
 local function dungeonInfo(text)
-    local D = VQ.LegacyDungeons or {}
-    if D[text] then return D[text], text end
-    local a = text:gsub(": (%a+)$", " (%1)")
-    if D[a] then return D[a], a end
-    local b = text:gsub(":.*$", "")
-    if D[b] then return D[b], b end
-    for k, v in pairs(D) do if k:gsub("^The ", "") == text:gsub("^The ", "") then return v, k end end
-    return nil
+    local e = ns.Data and ns.Data.Dungeon and ns.Data.Dungeon(text)
+    if not e then return nil end
+    local at = e.at and e.at[1]
+    return { min = e.min, max = e.max, size = e.size, m = at and at[1], x = at and at[2], y = at and at[3] }, e.name
 end
 
 local FOH_FIRST = 96912      -- Field of Honor: Week 1 .. (Week n = 96911 + n), Wizzik Dustfizz, Gadgetzan
@@ -415,10 +413,10 @@ function Legacy.Suggest(list)
 end
 
 function Legacy.Go(e)
-    if not (e and e.go and ns.Route) then return false end
+    if not (e and e.go and ns.Way) then return false end
     local g = e.go
     local zone = g.zone or (C_Map and C_Map.GetMapInfo and (C_Map.GetMapInfo(g.map) or {}).name) or ""
-    return ns.Route:Go({ map = g.map, x = g.x, y = g.y, name = g.name, zone = zone }, { arrive = 10 })
+    return ns.Way:Go({ map = g.map, x = g.x, y = g.y, name = g.name, zone = zone }, { owner = "legacy", arrive = 10 })
 end
 
 ----------------------------------------------------------------------

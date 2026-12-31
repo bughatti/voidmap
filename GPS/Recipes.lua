@@ -72,7 +72,7 @@ local function build()
                     local c = ns.Costs and ns.Costs:Offer(npc[1], npc[3], item, info[2])
                     local cost = c and c.pay and c or nil
                     e.vendors[#e.vendors + 1] = { name = npc[1], map = npc[3], x = vx, y = vy, limited = lim,
-                        cont = cont, wx = wx, wy = wy, cost = cost, rep = c and c.rep, note = c and c.note, walks = walkOf(idx) }
+                        cont = cont, wx = wx, wy = wy, cost = cost, rep = c and c.rep, repFaction = c and c.repFaction, note = c and c.note, walks = walkOf(idx) }
                     if lim then e.limited = true end
                     if not cost then e.gold = true end   -- at least one vendor sells it for gold
                 end
@@ -120,7 +120,7 @@ local function build()
                     local c = ns.Costs and ns.Costs:Offer(s.name, s.map, item, e.kind)
                     local cost = c and c.pay and c or nil
                     e.vendors[#e.vendors + 1] = { name = s.name, map = s.map, x = s.x, y = s.y, cont = cont,
-                        wx = wx, wy = wy, limited = it.limited or false, verified = true, cost = cost, rep = c and c.rep, note = c and c.note,
+                        wx = wx, wy = wy, limited = it.limited or false, verified = true, cost = cost, rep = c and c.rep, repFaction = c and c.repFaction, note = c and c.note,
                         walks = walkOfName(s.name, s.map) }
                     if not cost and it.buy then e.gold = true end
                 end
@@ -218,7 +218,7 @@ local function make(onlyKind)
         local sub = label and ("Sells " .. label) or "Vendor"
         if w then
             sub = sub .. (" · walks around %.0f-%.0f, %.0f-%.0f"):format(w.x1 * 100, w.x2 * 100, w.y1 * 100, w.y2 * 100)
-            print(("|cff00c7ffVoidMap GPS|r: %s walks a route (about %.0f-%.0f, %.0f-%.0f on the map), so may not be at the pin: look along the route.")
+            print(("|cff8fd6ffVoidMap GPS|r: %s walks a route (about %.0f-%.0f, %.0f-%.0f on the map), so may not be at the pin: look along the route.")
                 :format(v.name, w.x1 * 100, w.x2 * 100, w.y1 * 100, w.y2 * 100))
         end
         ns.Guide:Start({ name = v.name, sub = sub, map = v.map, x = v.x, y = v.y })

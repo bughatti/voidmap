@@ -45,7 +45,9 @@ local function startText(s)
     if not s then return nil end
     if s[1] == "i" then
         local item = C_Item.GetItemNameByID(s[2]) or "an item"
-        return item .. (s[3] ~= "" and (" (drops from " .. s[3] .. ")") or "")
+        -- "drops from" / "found in" / "comes out of" / "reward from" (VoidMap's data layer, 12-26)
+        local from = ns.Data and ns.Data.ItemFrom and ns.Data.ItemFrom(s.src, s[3])
+        return item .. (from and (" (" .. from .. ")") or "")
     end
     local mi = s[4] and s[4] > 0 and C_Map.GetMapInfo(s[4])
     return (s[3] ~= "" and s[3] or "?") .. (mi and (", " .. mi.name) or "")
@@ -131,7 +133,7 @@ local function questSpots(qid, objectives)
         local nr = nearRec(st)
         if nr and isCurMap(nr.map) then add(nr, st[1] == "i" and "d" or "g") end
     end
-    for _, t in ipairs(ns.QT and ns.QT[qid] or {}) do
+    for _, t in ipairs(ns.Data and ns.Data.Targets(qid) or {}) do   -- (VoidMap data layer, merge stage 4 D3, 12-28)
         local isNpc = t[1] == "k" or t[1] == "d" or t[1] == "e"
         local rec = (isNpc and I.byNpc[t[2]]) or I.byName[plainName(t[3])]
         -- handed back to the same thing it started from (the Spectral Chalice): its number too
@@ -412,14 +414,28 @@ end
 local function qspot(s)
     if s and s[4] and s[4] > 0 and s[5] and s[6] then return { m = s[4], x = s[5], y = s[6] } end
 end
--- a quest that only asks you to take it to someone (QT holds nothing but "takes it back"): done out here, before the
+-- a quest with nothing to do INSIDE (only "takes it back", or its drops come from mobs out in the world): done out here, before the
 -- run. The dungeon's list holds the breadcrumbs too (the user, 2026-11-26, Wailing Caverns: Tonga's "Hamuul Runetotem"
 -- and Hamuul's "Nara Wildmane" were taken for run quests, so Hamuul's came after the run and Leaders of the Fang,
 -- behind them, was left out)
+-- Inside work (12-28, from VoidMap's one target table): a kill or an object, a drop from a mob with no world spot, a drop
+-- from a mob on a dungeon map, a drop from an object. (The dungeon's own copy also counted droppers out in the world that
+-- few mobs drop, so 54 quests collected outside - A Mysterious Message's Defias Messenger in Westfall - were taken for
+-- run quests.)
+local onDungeonMap   -- [npcID] = true: every NPC on a dungeon map (Atlas legend rows), built once
+local function onMap(id)
+    if not onDungeonMap then
+        onDungeonMap = {}
+        for _, m in pairs(ns.Atlas or {}) do for _, r in ipairs(m.rows or {}) do if r.npc then onDungeonMap[r.npc] = true end end end
+    end
+    return onDungeonMap[id] == true
+end
 local function talkOnly(qid)
-    local t = ns.QT and ns.QT[qid]
+    local t = ns.Data and ns.Data.Targets(qid)
     if not t or #t == 0 then return false end
-    for _, r in ipairs(t) do if r[1] ~= "e" and r[1] ~= "eo" then return false end end
+    for _, r in ipairs(t) do
+        if r[1] ~= "e" and r[1] ~= "eo" and (not r.out or r[1] == "do" or (r[1] == "d" and onMap(r[2]))) then return false end
+    end
     return true
 end
 -- the chain of a dungeon quest, if all of it can be done now -> { {qid, q, pre}, ... } oldest first, or nil
@@ -768,12 +784,10 @@ local function routeTo(e)
     end
     if not (s[4] and s[4] > 0) then J:Print("No known spot for " .. q[1] .. "'s giver.") return end
     local target = { name = s[3] ~= "" and s[3] or q[1], sub = q[1], map = s[4], x = s[5], y = s[6] }
-    if VoidGPS and VoidGPS.RouteTo and VoidGPS:RouteTo(target) then return end
-    if C_Map.CanSetUserWaypointOnMap(s[4]) then
-        C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(s[4], s[5], s[6]))
-        C_SuperTrack.SetSuperTrackedUserWaypoint(true)
-        J:Print("Map pin set: " .. startText(s) .. " (" .. q[1] .. ").")
-    end
+    -- VoidMap's one arrow owner (Way.lua, 12-26)
+    local ok, how = ns.Way:Go(target, { owner = "dungeon", gps = "prefer" })
+    if ok and how == "route" then J:Print("Map pin set: " .. startText(s) .. " (" .. q[1] .. ").")
+    elseif not ok then J:Print(q[1] .. ": " .. (how or "can't pin there")) end
 end
 
 local function bossRows()
@@ -915,7 +929,7 @@ local function tipEntries(out)
         return
     end
     local function add(label, s)
-        if s and s ~= "" then out[#out + 1] = { text = (label and ("|cff00c7ff" .. label .. ":|r ") or "") .. s, r = 0.88, g = 0.88, b = 0.9, wrap = true } end
+        if s and s ~= "" then out[#out + 1] = { text = (label and ("|cff8fd6ff" .. label .. ":|r ") or "") .. s, r = 0.88, g = 0.88, b = 0.9, wrap = true } end
     end
     local selName = J.sel and J.sel[2] and J.sel[2]:gsub(" %(.*%)$", ""):lower()
     local shown = 0
@@ -1437,5 +1451,11 @@ S.Hub = {
     Build = function(t, out) local f = BUILD[t]; if f then f(out) end end,
     Enter = rowEnter, Click = rowClick,
     Leave = function() GameTooltip:Hide(); if ns.Canvas then ns.Canvas:Glow(nil) end end,
+    -- the open dungeon's bosses in map order: { { label, name }, ... } (the hub page's "Bosses, in order", 12-28)
+    Bosses = function()
+        local out = {}
+        for _, r in ipairs((bossRows())) do out[#out + 1] = { r[1], r[2] } end
+        return out
+    end,
 }
 J.SideHub = S.Hub   -- reachable from outside (VoidDungeon is global, ns.Side is not)

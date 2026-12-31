@@ -30,10 +30,19 @@ function H.Set(on)
     local c = rawget(_G, "VoidLayerCore")
     if c then c:SetHosting(on and true or false) end
 end
+-- only while away (AFK) (12-30): an older engine (CORE_VERSION < 12) has no such setting, so the switch reads off there
+function H.AfkOn()
+    local c = rawget(_G, "VoidLayerCore")
+    return c and c.HostAfkOnly and c:HostAfkOnly() or false
+end
+function H.SetAfk(on)
+    local c = rawget(_G, "VoidLayerCore")
+    if c and c.SetHostAfkOnly then c:SetHostAfkOnly(on and true or false) end
+end
 
 -- where the off switch is, per addon running the engine (the pop-up names it)
 H.WHERE = {
-    VoidLayer   = "the VoidLayer window's gear",
+    VoidLayer   = "the Void minimap button: VoidLayer (Help Void layer hopping)",   -- (0.7: the window is only there with the Layers part on)
     VoidSweep   = "the Void hub (Help Void layer hopping)",
     VoidQuest   = "VoidQuest's settings",   -- (VoidMap 0.5 runs it now: see VoidMap below)
     VoidBounty  = "VoidBounty's Settings tab",
@@ -72,8 +81,19 @@ if rawget(_G, "VoidLayerHelp") == nil then rawset(_G, "VoidLayerHelp", H) end
 -- the hub's one switch, added once by whichever Void addon loads first
 if forever() then
     VoidHubToggles = VoidHubToggles or {}
-    local have = false
-    for _, t in ipairs(VoidHubToggles) do if t.id == "VoidLayer.host" then have = true break end end
+    local have, haveAfk = false, false
+    for _, t in ipairs(VoidHubToggles) do
+        if t.id == "VoidLayer.host" then have = true end
+        if t.id == "VoidLayer.hostAfk" then haveAfk = true end
+    end
+    if not haveAfk then
+        table.insert(VoidHubToggles, {
+            id = "VoidLayer.hostAfk", group = "Layers", label = "Help hopping only while AFK", order = 1,
+            tip = "Help others change layer only while you're away (AFK). Off: whenever you're solo and out of combat.",
+            get = function() local h = rawget(_G, "VoidLayerHelp"); return h and h.AfkOn and h.AfkOn() or false end,
+            set = function(on) local h = rawget(_G, "VoidLayerHelp"); if h and h.SetAfk then h.SetAfk(on) end end,
+        })
+    end
     if not have then
         table.insert(VoidHubToggles, {
             -- id "VoidLayer.host": the hub files it under Layers (next to Rare alerts), even without VoidLayer installed

@@ -1,5 +1,19 @@
 # VoidMap Changelog
 
+## 0.6.0 — 2026-12-30
+
+- **M opens VoidMap with the map in it:** the same tabs sit on the map, and M again closes it.
+- **Now:** your one next stop, the nearest quest stop you can use right now. Nothing moves until you press Go; right-click for not now. Turn-ins show only once a quest is finished.
+- **One switch on the map: Quests | Dungeons | Explore.** In Dungeons the dungeon's card sits beside its map; a cleaner Explore panel.
+- **Cleaner Dungeons and Quest Book pages:** For you now plus one card (quests, loot you can use, bosses; group tools only in a group); the Quest Book shows what's near you first.
+- **Dungeon GPS (WoW Forever):** Next boss in every live dungeon; the route takes real fights only (wanderers optional, event bosses last); the card's gold button leads to the next boss. The live box stays on screen when the game UI is hidden; friendly NPCs are small dots and dead bosses grey.
+- Quests: a how-to line on each quest, and routes never lead through the other faction's capital.
+- **Help layer hopping only while you're AFK:** a new switch right under Help Void layer hopping, for players who only want to help while away (WoW Forever). Also in the quest guide's settings.
+- **Resize any Void box: hold Ctrl + Alt and roll the mouse wheel over it.** It keeps its size and its spot after a reload; the plain wheel stays the camera's.
+- Thin borders and rounded edges no longer get cut off or vanish at some screen sizes, and every Void window has the same rounded Void look.
+- Our lines on the game's tooltips go one under the other and wrap, so tooltips stay thin.
+- Lighter: one copy of the quest, trainer, area, reputation and bag data instead of one per part.
+
 ## 0.5.2 — 2026-12-26
 - **The Void addons panel (minimap button) is tidier:** VoidMap is one entry, Map & quests, with World map, Quest guide and GPS listed under it; the old separate Quests and GPS entries are gone. Each line opens that tab of the VoidMap window.
 - The Void hub window says what's in VoidMap now: the world map, the quest guide, the GPS and the dungeon guide.

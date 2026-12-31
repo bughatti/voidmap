@@ -23,6 +23,7 @@ local F = {}
 ns.Frame = F
 
 local TITLE_H, TOOL_H, FOOT_H, PAD = 26, 28, 20, 6
+local BIG_ICON, SMALL_ICON = "Interface\\Buttons\\UI-Panel-BiggerButton-Up", "Interface\\Buttons\\UI-Panel-SmallerButton-Up"   -- (the title's Big / Small icon)
 F.SIDE_W = 340   -- wide enough for Blizzard's quest details when they open in it
 local MIN_W, MIN_H = 600, 420
 local DEF_CANVAS_H = 600
@@ -116,6 +117,8 @@ function F:Layout()
     F:FitCanvas(ch * ASPECT, ch)
     local sc = W.ScrollContainer
     W.ScrollContainer:SetAlpha(c.mapAlpha or 1)
+    local K = ns.Kit
+    if W._box and K then W._box:SetFill(K.BG, (K.BG[4] or 1) * (c.mapAlpha or 1)) end   -- the panel fades with the map
     if ui.backing then ui.backing:SetAlpha(c.mapAlpha or 1) end
 
     -- Blizzard's quest log stays "open" whenever Blizzard opens it (its own L / M logic and
@@ -142,8 +145,8 @@ function F:Layout()
         close:SetPoint("RIGHT", ui.title, "RIGHT", -3, 0)
     end
     if ui.grip then ui.grip:SetShown(not c.big) end
-    if ui.bigBtn then ui.bigBtn:SetLabel(c.big and "Small" or "Big") end
-    if ui.questBtn then ui.questBtn:SetSelected(side > 0) end
+    if ui.bigBtn then ui.bigBtn:SetIcon(c.big and SMALL_ICON or BIG_ICON, 0.2, 0.8, 0.2, 0.8) end
+    if ui.questBtn then ui.questBtn:SetSelected(side > 0 and not M.sideOwner) end
     if ui.sideTab then
         -- Blizzard-style tab on the map's right edge: fold the quest list away / bring it back
         ui.sideTab:ClearAllPoints()
@@ -153,7 +156,7 @@ function F:Layout()
         ui.sideTab:SetShown(not M.sideOwner)
     end
     local owner = M.sideOwner
-    if ns.Quests then ns.Quests:Place(side > 0 and not owner, TITLE_H + TOOL_H, FOOT_H, PAD) end
+    if ns.QuestList then ns.QuestList:Place(side > 0 and not owner, TITLE_H + TOOL_H, FOOT_H, PAD) end
     if owner then
         owner:ClearAllPoints()
         owner:SetPoint("TOPRIGHT", W, "TOPRIGHT", -PAD, -(TITLE_H + TOOL_H))
@@ -171,13 +174,11 @@ function M:SetSideOwner(frame)
     if W then F:Layout() end
 end
 
--- Plugins: a title-bar button, left of the others. Returns the button.
-function M:AddTitleButton(label, tip, onClick)
-    if not ui.title then return end
-    local b = U.Button(ui.title, label, nil, 18, onClick, tip)
-    b:SetPoint("RIGHT", ui.titleLeftmost, "LEFT", -4, 0)
-    ui.titleLeftmost = b
-    return b
+-- Plugins: a view beside the map, one more segment of the title's switch (after Quests). Returns the segment
+-- (:SetSelected(on) as before). A view that takes the side area is turned off by whoever takes it next (SetSideOwner).
+function M:AddTitleButton(label, tip, onClick, order)   -- order: Quests 1, Dungeons 2, Explore 3 (the mockup's)
+    if not (ui.title and ui.views) then return end
+    return ui.views:Add(label, tip, onClick, order)
 end
 
 -- Plugins: replace the title's map name (nil = back to the map's name).
@@ -207,6 +208,20 @@ function F:ToggleBig()
     if not c.big then self:SaveGeo() end
     c.big = not c.big
     self:Layout()
+end
+
+-- The switch's Quests: another view beside the map gives the side back to the quest list; Quests again folds the
+-- list away (or brings it back).
+function F:ShowQuests()
+    local c = M:Config()
+    if M.sideOwner then
+        M:SetSideOwner(nil)
+        if not c.questPanel then c.questPanel = true end
+        self:Layout()
+        if ns.Settings then ns.Settings:Refresh() end
+        return
+    end
+    self:ToggleQuests()
 end
 
 function F:ToggleQuests()
@@ -323,7 +338,7 @@ function F:RefreshNav()
     end
 
     local mi = mapID and C_Map.GetMapInfo(mapID)
-    ui.titleText:SetText("|cff00c7ffVoidMap|r   " .. (M.titleOverride or (mi and mi.name) or ""))
+    ui.titleText:SetText("|cff8fd6ffVoidMap|r   " .. (M.titleOverride or (mi and mi.name) or ""))
 end
 
 ----------------------------------------------------------------------
@@ -331,14 +346,11 @@ end
 ----------------------------------------------------------------------
 local function restyle(b, label, tipTitle)
     if not b then return end
+    local K = ns.Kit
     for _, r in ipairs({ b:GetRegions() }) do r:SetAlpha(0) end
     b:ClearAllPoints()
     b:SetSize(1, 20)
     b:SetFrameLevel(ui.tool:GetFrameLevel() + 5)
-    local bg = U.Fill(b, 0.10, 0.12, 0.15, 1, "BACKGROUND", 7)
-    bg:SetAllPoints()
-    bg:SetAlpha(1)
-    b.vmEdges = U.Border(b, 0.45, "OVERLAY")
     local t = U.Text(b, 10, nil, "OVERLAY")
     t:SetPoint("CENTER")
     t:SetText(label)
@@ -356,9 +368,13 @@ local function restyle(b, label, tipTitle)
         w = w + 14
     end
     b:SetWidth(w)
-    b.vmText, b.vmBg = t, bg
-    b:HookScript("OnEnter", function() bg:SetColorTexture(0.18, 0.22, 0.28, 1) end)
-    b:HookScript("OnLeave", function() if not b.vmActive then bg:SetColorTexture(0.10, 0.12, 0.15, 1) end end)
+    -- the kit's pill (a Blizzard button: our panel goes on it, its own art stays hidden above)
+    local A = U.A
+    K.Box(b, K.ROW, { A[1], A[2], A[3], 0.55 }, 8)
+    function b.vmPaint(hover) K.Recolor(b, b.vmActive and K.SEL or K.ROW, { A[1], A[2], A[3], (hover or b.vmActive) and 1 or 0.55 }) end
+    b.vmText = t
+    b:HookScript("OnEnter", function() b.vmPaint(true) end)
+    b:HookScript("OnLeave", function() b.vmPaint(false) end)
     return b
 end
 
@@ -399,12 +415,15 @@ local function styleClose()
     local b = W.BorderFrame and W.BorderFrame.CloseButton
     if not b then return end
     for _, r in ipairs({ b:GetRegions() }) do r:SetAlpha(0) end   -- normal / pushed / highlight art
-    b:SetSize(20, 20)
-    local x = U.Text(b, 15, "OUTLINE", "OVERLAY")
+    b:SetSize(22, 22)
+    local K, A = ns.Kit, U.A
+    K.Box(b, K.ROW, { A[1], A[2], A[3], 0.55 }, 8)   -- the kit's rounded close button, as the VoidMap window's
+    local x = U.Text(b, 15, nil, "OVERLAY")
     x:SetPoint("CENTER", 0, 1)
-    x:SetText("|cffff5555×|r")
-    b:HookScript("OnEnter", function() x:SetText("|cffff9999×|r") end)
-    b:HookScript("OnLeave", function() x:SetText("|cffff5555×|r") end)
+    x:SetText("×")
+    x:SetTextColor(0.85, 0.88, 0.92)
+    b:HookScript("OnEnter", function() K.Recolor(b, nil, { A[1], A[2], A[3], 1 }) end)
+    b:HookScript("OnLeave", function() K.Recolor(b, nil, { A[1], A[2], A[3], 0.55 }) end)
 end
 
 -- Blizzard's border (made invisible in takeOverBlizzardChrome) is on HIGH strata, its title strip at level 510,
@@ -434,10 +453,10 @@ end
 ----------------------------------------------------------------------
 local function build()
     local A = U.A
-    -- backing behind the map (fades with the map opacity) and the outer border
-    ui.backing = U.Fill(W, U.BG[1], U.BG[2], U.BG[3], 0.97, "BACKGROUND", -8)
-    ui.backing:SetAllPoints()
-    U.Border(W, 0.6, "BORDER")
+    local K = ns.Kit
+    -- the window behind the map: the kit's rounded Void panel with its icy rim and glow (fades with the map opacity,
+    -- F:Layout), the same frame as the VoidMap window's (the user 12-28: the map is part of that window)
+    K.Box(W, K.BG, { A[1], A[2], A[3], 0.85 }, 14, true)
 
     -- title bar
     local title = CreateFrame("Frame", nil, W)
@@ -445,9 +464,9 @@ local function build()
     title:SetPoint("TOPRIGHT", -1, -1)
     title:SetHeight(TITLE_H - 1)
     title:SetFrameLevel(W.ScrollContainer:GetFrameLevel() + 20)
-    U.Fill(title, U.BAR[1], U.BAR[2], U.BAR[3], 1):SetAllPoints()
-    local line = U.Fill(title, A[1], A[2], A[3], 0.6, "BORDER")
-    line:SetPoint("BOTTOMLEFT"); line:SetPoint("BOTTOMRIGHT"); line:SetHeight(1)
+    local line = U.Fill(title, A[1], A[2], A[3], 0.25, "BORDER")   -- (no bar fill: the window's navy shows through)
+    line:SetPoint("BOTTOMLEFT", 13, 0); line:SetPoint("BOTTOMRIGHT", -13, 0)
+    K.Hairline(line, "h")
     ui.titleText = U.Text(title, 13, "OUTLINE")
     ui.titleText:SetPoint("LEFT", 10, 0)
     title:EnableMouse(true)
@@ -469,19 +488,20 @@ local function build()
     end)
     ui.title = title
 
-    -- title buttons (right to left; Blizzard's close button sits at the far right)
-    local function tbtn(label, tip, onClick, anchorTo, gap)
-        local b = U.Button(title, label, nil, 18, onClick, tip)
-        b:SetPoint("RIGHT", anchorTo, anchorTo == title and "RIGHT" or "LEFT", gap or -4, 0)
-        return b
-    end
-    ui.gear = tbtn("Settings", { "VoidMap settings", "Size, opacity, coordinates, trail recording." },
-        function() if ns.Settings then ns.Settings:Toggle() end end, title, -28)
-    ui.bigBtn = tbtn("Big", { "Big / small window", "Big fills most of the screen; small is the size you dragged it to." },
-        function() F:ToggleBig() end, ui.gear)
-    ui.questBtn = tbtn("Quests", { "Quest list", "Show or hide your quests beside the map." },
-        function() F:ToggleQuests() end, ui.bigBtn)
-    ui.titleLeftmost = ui.questBtn
+    -- title: Settings and Big as small icons at the right (Blizzard's close button sits at the far right), and left of
+    -- them ONE switch for what's beside the map: Quests | Dungeons | Explore (the picked mockups 12-28: the user, "do we
+    -- need to clean that up ... make it more organized"). Quests is built in; plugins add their view (AddTitleButton).
+    ui.gear = K.IconButton(title, "Interface\\Buttons\\UI-OptionsButton", 20,
+        function() if ns.Settings then ns.Settings:Toggle() end end, { "VoidMap settings", "Size, opacity, coordinates, trail recording." })
+    ui.gear:SetPoint("RIGHT", title, "RIGHT", -28, 0)
+    ui.bigBtn = K.IconButton(title, BIG_ICON, 20, function() F:ToggleBig() end,
+        { "Big / small window", "Big fills most of the screen; small is the size you dragged it to." })
+    ui.bigBtn:SetPoint("RIGHT", ui.gear, "LEFT", -4, 0)
+    ui.views = K.Segmented(title, 20)
+    ui.views:SetPoint("RIGHT", ui.bigBtn, "LEFT", -8, 0)
+    ui.questBtn = ui.views:Add("Quests", { "Your quests", "Your quest list beside the map. Click it again to fold the list away." },
+        function() F:ShowQuests() end, 1)
+    ui.titleLeftmost = ui.views
 
     -- toolbar
     local tool = CreateFrame("Frame", nil, W)
@@ -489,7 +509,6 @@ local function build()
     tool:SetPoint("TOPRIGHT", -1, -TITLE_H)
     tool:SetHeight(TOOL_H)
     tool:SetFrameLevel(title:GetFrameLevel())
-    U.Fill(tool, U.BG[1], U.BG[2], U.BG[3], 1):SetAllPoints()
     ui.tool = tool
     ui.floor = U.Button(tool, "Floor", nil, 20, nil, { "Floor", "This map has several levels." })
 
@@ -519,7 +538,7 @@ local function build()
         end)
         hooksecurefunc(ui.pin, "SetActive", function(self, on)
             self.vmActive = on
-            self.vmBg:SetColorTexture(on and A[1] * 0.35 or 0.10, on and A[2] * 0.35 or 0.12, on and A[3] * 0.35 or 0.15, 1)
+            if self.vmPaint then self.vmPaint(false) end
         end)
     end
 
@@ -534,7 +553,9 @@ local function build()
     foot:SetPoint("BOTTOMRIGHT", -1, 1)
     foot:SetHeight(FOOT_H - 1)
     foot:SetFrameLevel(title:GetFrameLevel())
-    U.Fill(foot, U.BAR[1], U.BAR[2], U.BAR[3], 1):SetAllPoints()
+    local fline = U.Fill(foot, A[1], A[2], A[3], 0.2, "BORDER")
+    fline:SetPoint("TOPLEFT", 13, 0); fline:SetPoint("TOPRIGHT", -13, 0)
+    K.Hairline(fline, "h")
     ui.coords = U.Text(foot, 10)
     ui.coords:SetPoint("LEFT", 10, 0)
     ui.trail = U.Text(foot, 10)
@@ -569,9 +590,7 @@ local function build()
     local tab = CreateFrame("Button", nil, W)
     tab:SetSize(16, 56)
     tab:SetFrameLevel(W.ScrollContainer:GetFrameLevel() + 30)
-    local tbg = U.Fill(tab, U.BAR[1], U.BAR[2], U.BAR[3], 0.92)
-    tbg:SetAllPoints()
-    U.Border(tab, 0.5)
+    K.Box(tab, K.ROW, K.EDGE, 6)
     tab.arrow = tab:CreateTexture(nil, "OVERLAY")
     tab.arrow:SetTexture("Interface\\Buttons\\Arrow-Down-Up")
     tab.arrow:SetSize(14, 14)
@@ -579,12 +598,12 @@ local function build()
     tab.arrow:SetVertexColor(0.6, 0.9, 1)
     tab:SetScript("OnClick", function() F:ToggleQuests() end)
     tab:SetScript("OnEnter", function(self)
-        tbg:SetColorTexture(0.18, 0.22, 0.28, 1)
+        K.Recolor(self, K.SEL, { A[1], A[2], A[3], 1 })
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(M:Config().questPanel and "Hide the quest list" or "Show the quest list", 1, 1, 1)
         GameTooltip:Show()
     end)
-    tab:SetScript("OnLeave", function() tbg:SetColorTexture(U.BAR[1], U.BAR[2], U.BAR[3], 0.92); GameTooltip:Hide() end)
+    tab:SetScript("OnLeave", function(self) K.Recolor(self, K.ROW, K.EDGE); GameTooltip:Hide() end)
     ui.sideTab = tab
     W:HookScript("OnSizeChanged", function() if sizing then F:FitCanvas() end end)
 
@@ -613,11 +632,11 @@ local function onUpdate(_, dt)
     local parts = {}
     if M:Config().coords then
         local px, py = playerXY(W:GetMapID())
-        if px then parts[#parts + 1] = ("|cff00c7ffYou|r %.1f, %.1f"):format(px * 100, py * 100) end
+        if px then parts[#parts + 1] = ("|cff8fd6ffYou|r %.1f, %.1f"):format(px * 100, py * 100) end
         if W.ScrollContainer:IsMouseOver() then
             local cx, cy = W:GetNormalizedCursorPosition()
             if cx and cy and cx >= 0 and cx <= 1 and cy >= 0 and cy <= 1 then
-                parts[#parts + 1] = ("|cff00c7ffCursor|r %.1f, %.1f"):format(cx * 100, cy * 100)
+                parts[#parts + 1] = ("|cff8fd6ffCursor|r %.1f, %.1f"):format(cx * 100, cy * 100)
             end
         end
     end

@@ -115,7 +115,7 @@ local function tell()
     if told then return end
     told = true
     C_Timer.After(8, function()
-        print("|cff00c7ffVoidMap|r: your VoidDungeon data (pins, runs, marking, BoE list) is now in VoidMap's dungeon guide."
+        print("|cff8fd6ffVoidMap|r: your VoidDungeon data (pins, runs, marking, BoE list) is now in VoidMap's dungeon guide."
             .. " The BoE list is kept per character: log in once on each character that used it, then you can remove VoidDungeon.")
     end)
 end
@@ -128,7 +128,7 @@ f:SetScript("OnEvent", function(self, event, name)
         self:UnregisterAllEvents()
         if ns.oldDungeon then
             C_Timer.After(10, function()
-                print("|cff00c7ffVoidMap|r: the dungeon guide is part of VoidMap now. Update VoidDungeon in the CurseForge app"
+                print("|cff8fd6ffVoidMap|r: the dungeon guide is part of VoidMap now. Update VoidDungeon in the CurseForge app"
                     .. " (it becomes a small file that hands your dungeon data to VoidMap); until then the old VoidDungeon runs it.")
             end)
         end

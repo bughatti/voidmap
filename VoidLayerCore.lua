@@ -44,7 +44,7 @@ local ADDON, ns = ...
 -- 2: a hop counts any move off your layer; the hop group is always left (2026-11-10)
 -- 3: one channel per faction, so this core must win over an older copy's both-factions one (2026-11-10)
 -- 4: layer names from the layer's own number, the same for every player (2026-11-14)
-local CORE_VERSION = 11  -- 11 (2026-12-26): asks the zone keepers first (VoidNet12 PART E); 10 (2026-11-24): Move group (GM/GA/GI/GR/GX, section 8); 9 (2026-11-17): VoidNet, the one channel + Help switch in every Void addon; 5 (2026-11-14): layer = server number only (canon); 6: S, players seen per layer; 7: group rejoin (GQ/GL/RJ/RA); 8: hosting from a Group Finder listing
+local CORE_VERSION = 12  -- 12 (2026-12-30): Help others only while away (AFK), a player's ask on CurseForge; 11 (2026-12-26): asks the zone keepers first (VoidNet12 PART E); 10 (2026-11-24): Move group (GM/GA/GI/GR/GX, section 8); 9 (2026-11-17): VoidNet, the one channel + Help switch in every Void addon; 5 (2026-11-14): layer = server number only (canon); 6: S, players seen per layer; 7: group rejoin (GQ/GL/RJ/RA); 8: hosting from a Group Finder listing
 
 local reg = _G.VoidLayerCoreReg or { list = {} }
 _G.VoidLayerCoreReg = reg
@@ -103,7 +103,7 @@ function ns.LayerCoreBuild(owner)
     local LATE_JOIN     = 120     -- a guest who accepts after that is still looked after
 
     local function S() local t = owner.settings and owner.settings(); return type(t) == "table" and t or {} end
-    local function say(msg) print(("|cff00c7ff%s|r: %s"):format(LABEL, msg)) end
+    local function say(msg) print(("|cff8fd6ff%s|r: %s"):format(LABEL, msg)) end
     local function now() return GetTime() end
     local function secret(v) return issecretvalue and issecretvalue(v) end
     local function validPair(p) return type(p) == "string" and #p <= 20 and p:match("^%d+%-%d+$") ~= nil end
@@ -437,7 +437,7 @@ function ns.LayerCoreBuild(owner)
         if IsInInstance() then return nil, nil, C:HostingOn(), false end
         local cur, zone = Layer:Here()
         if not (cur and zone) then return nil, nil, C:HostingOn(), false end
-        return zone, cur, C:HostingOn(), C:HostingOn() and not IsInGroup()
+        return zone, cur, C:HostingOn(), C:HostingOn() and not IsInGroup() and C:AfkOk()
     end)
 
     function C:AskLeft(zone)
@@ -612,6 +612,25 @@ function ns.LayerCoreBuild(owner)
     end
 
     function C:HostingOn() return S().hostHops ~= false end
+    -- Help only while away (12-30, a player on CurseForge: "disabled unless I'm AFK"): off = help any time, as before.
+    -- The same for every Void addon, like the Help switch.
+    function C:HostAfkOnly() return S().hostAfkOnly == true end
+    -- (UnitIsAFK is secret during chat messaging lockdown: a secret reads as not away, Codex 12-30)
+    function C:AfkOk()
+        if S().hostAfkOnly ~= true then return true end
+        local away = UnitIsAFK and UnitIsAFK("player")
+        if secret(away) then return false end
+        return away == true
+    end
+    function C:SetHostAfkOnly(on)
+        S().hostAfkOnly = on and true or nil
+        for _, c in ipairs(reg.list) do
+            local ok, t = pcall(function() return c.settings and c.settings() end)
+            if ok and type(t) == "table" then t.hostAfkOnly = on and true or nil end
+        end
+        say(on and "helping others change layer only while you're away (AFK)." or "helping others change layer whenever you're free, not only while away.")
+        changed()
+    end
     function C:SetHosting(on)
         S().hostHops = on and true or false
         -- ONE switch for every Void addon (LayerHelp.lua, 2026-11-17): every addon's settings get the same
@@ -641,7 +660,7 @@ function ns.LayerCoreBuild(owner)
         -- never while your own hop is under way: two invites at once (Sol review)
         -- nor while you wait for your own leader's re-invite: a hop guest's group would make you
         -- refuse it (Sol release review)
-        return self:HostingOn() and not hosting and not state and not finding
+        return self:HostingOn() and self:AfkOk() and not hosting and not state and not finding
             and not (self.Rejoining and self:Rejoining())
             and not (self.gm and (self.gm.run or self:Following()))   -- Move group: waiting for (or sending) the group's invites
             and not IsInGroup() and not InCombatLockdown() and not IsInInstance()
@@ -2895,7 +2914,9 @@ function ns.LayerCoreBuild(owner)
     if s.hostHops == nil and not s.hostNoticeShown then
         s.hostNoticeShown = true
         C_Timer.After(25, function()
-            local where = owner.addon == "VoidLayer" and "the VoidLayer window (click your layer under the minimap)"
+            -- (VoidLayer 0.7: its window is there only with the Layers part on; the minimap panel always is)
+            local where = owner.addon == "VoidLayer" and (rawget(_G, "VoidLayerHub") and "the VoidLayer window (click your layer under the minimap)"
+                    or "the Void minimap button: VoidLayer (Help Void layer hopping)")
                 or "the Void hub's quick switches (Help others change layer)"
             say(("you help other Void players change layer: if one on your layer asks, you send a quick group invite (only while you're solo and out of combat; the group ends on its own). Turn it off in %s."):format(where))
         end)
@@ -2925,7 +2946,7 @@ elect:SetScript("OnEvent", function(self)
         _G.VoidLayerCore = core
         for _, fn in ipairs(reg.ready or {}) do pcall(fn, core) end
     else
-        print("|cff00c7ffVoid layers|r: couldn't start: " .. tostring(core))
+        print("|cff8fd6ffVoid layers|r: couldn't start: " .. tostring(core))
     end
 end)
 

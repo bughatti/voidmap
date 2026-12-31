@@ -668,7 +668,7 @@ function mod:RenderRows(entries)
         end
         local e = entries[i + p.scrollOffset]
         if e then
-            row:SetText(e.header and ("|cff00c7ff%s|r"):format(e.text) or e.text)
+            row:SetText(e.header and ("|cff8fd6ff%s|r"):format(e.text) or e.text)
             row.z = e.z
             row:SetEnabled(not (e.header or e.info))
             row:Show()
