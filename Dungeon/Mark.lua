@@ -715,12 +715,21 @@ local function swValid(piece, key, value)
     local _, elite, pt, lvl = key:match("^(.*)/(%d)/(%d+)/(%d+)$")
     elite, pt, lvl = tonumber(elite), tonumber(pt), tonumber(lvl)
     if not lvl or lvl < 1 or lvl > 63 then return false end
+    -- 12-30 (our measured data replaces outside data): a plain name stands even when CMaNGOS's mob list for the dungeon
+    -- doesn't have it (WoW Forever changed mobs); it still takes 3 players (need = 3 below) and a clean name
+    if type(value) ~= "string" or #value > 50 or #value < 2 then return false end
+    if value:find("[|\n\r]") then return false end   -- no escape codes or line breaks
+    -- a name the list DOES know must still fit its stats there (elite, mana / rage, level +-1): the pull contradicts
+    -- the name, so it's a misread look, not a changed mob
     local list = VM.Seed and VM.Seed[inst]
-    if not list then return #value <= 50 end
-    for _, e in ipairs(list) do
-        if e[8] == value and e[3] == elite and e[4] == pt and lvl >= e[1] - 1 and lvl <= e[2] + 1 then return true end
+    local named = false
+    for _, e in ipairs(list or {}) do
+        if e[8] == value then
+            named = true
+            if e[3] == elite and e[4] == pt and lvl >= e[1] - 1 and lvl <= e[2] + 1 then return true end
+        end
     end
-    return false
+    return not named
 end
 VM.SwarmValid = swValid
 local swWanted

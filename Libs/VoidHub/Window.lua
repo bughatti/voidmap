@@ -434,13 +434,30 @@ local function HavePage(c, a, st)
     local found
     for _, s in ipairs(secs) do if s.key == cur then found = s end end
     found = found or secs[1]
-    local x = 8
+    local x, row = 8, {}
     for _, s in ipairs(secs) do
         local t = reuse("sectab", function() return Tab(c, SECTION_ROW_H) end)
         t:SetPoint("TOPLEFT", x, -8)
         t:Set(s.label, nil, s == found)
         t:SetScript("OnClick", function() db.sec[a.name] = s.key; Render() end)
         x = x + t:GetWidth() + 4
+        row[#row + 1] = t
+    end
+    -- more tabs than fit (12-30, VoidHonor's 12: About ran out of the window): the padding shrinks evenly, never the words
+    local avail = ((c:GetWidth() or 0) > 0 and c:GetWidth() or (W - 40)) - 16
+    if x - 4 > avail + 8 then
+        local need = 0
+        for _, t in ipairs(row) do
+            t.need = t.text:GetStringWidth() + t.note:GetStringWidth() + 16
+            need = need + t.need
+        end
+        local extra = math.max(0, (avail - need - 4 * (#row - 1)) / #row)
+        local xx = 8
+        for _, t in ipairs(row) do
+            t:SetWidth(t.need + extra)
+            t:ClearAllPoints(); t:SetPoint("TOPLEFT", xx, -8)
+            xx = xx + t:GetWidth() + 4
+        end
     end
     if found.key == "about" then AboutBody(c, a, st, def) return end
     -- a real page: its panel is built once and kept

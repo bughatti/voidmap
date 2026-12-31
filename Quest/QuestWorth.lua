@@ -468,9 +468,19 @@ local function Payoffs(qid, out)
         local n = (C_Spell and C_Spell.GetSpellName and safe(C_Spell.GetSpellName, spell)) or (GetSpellInfo and safe(GetSpellInfo, spell))
         if type(n) == "string" and not secret(n) then out[#out + 1] = n else pending = true end
     end
-    -- no rewards in Blizzard's data: what you saw yourself, or what other players confirmed
+    -- what you saw yourself, or what 2+ players confirmed, wins over the shipped list when it shows an item the shipped
+    -- list lacks (12-30: measured data replaces outside data); with nothing shipped it fills in
     local ids = r[11] or ""
-    if ids == "" and VQ.Share and VQ.Share.FactItems then ids = VQ.Share:FactItems(qid) or "" end
+    local seenIds = VQ.Share and VQ.Share.FactItems and VQ.Share:FactItems(qid)
+    if type(seenIds) == "string" and seenIds ~= "" then
+        if ids == "" then
+            ids = seenIds
+        else
+            local shipped = {}
+            for s in ids:gmatch("%d+") do shipped[s] = true end
+            for s in seenIds:gmatch("%d+") do if not shipped[s] then ids = seenIds break end end
+        end
+    end
     for s in ids:gmatch("%d+") do
         local id = tonumber(s)
         if not C_Item.IsItemDataCachedByID(id) then

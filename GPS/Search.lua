@@ -85,6 +85,15 @@ local function giverOf(qid)
         if it.m then return ns.Data.ItemStartText(qid), it.m, it.x, it.y end
         return nil
     end
+    -- with the quest guide running: its answer, which puts where you or 2+ players saw the giver over the shipped
+    -- (outside) spot (12-30: the GPS read only the shipped store, so learned and shared givers never reached it)
+    local VQ = rawget(_G, "VoidQuest")
+    local st = VQ and VQ.Starts
+    if st and st.Get then
+        local spot = st:Get(qid)
+        local who = st.Giver and st:Giver(qid)
+        if spot and spot.m and spot.x and spot.y and type(who) == "string" and who ~= "" then return who, spot.m, spot.x, spot.y end
+    end
     local g = ns.Data and ns.Data.Giver and ns.Data.Giver(qid)
     if g and g.giver and g.giver ~= "" and g.m and g.x and g.y then return g.giver, g.m, g.x, g.y end
 end

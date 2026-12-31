@@ -53,7 +53,7 @@ if (select(2, ...) or {}).netOff then return end   -- VoidMap Dungeon/Gate.lua: 
 local _, ns = ...
 local VN = {}
 ns.VoidNet = VN
-local VERSION = 11   -- 11 (2026-12-23): a RANDOM channel each hour, picked and owned by a trusted leader (founders
+local VERSION = 12   -- 12 (2026-12-30): a swarm contact that handles an addon's data counts as running it (Runs, Others): VoidHonor reached 12 random members of the one channel; 11 (2026-12-23): a RANDOM channel each hour, picked and owned by a trusted leader (founders
 -- for now), told by whisper (S / s); a 30-day record of confirmed contributions per player (VN.TRUST_*);
 -- 10 (2026-12-23): the network in TWO halves (a channel each, picked by name), each half
 -- told the other's count and some names (N / n); kept out of a channel = knock again every 5 minutes, nothing saved
@@ -2376,6 +2376,10 @@ function Obj:SharedData() if self.core.SharedData then self.core:SharedData() en
 function Obj:Runs(name)
     local t = self.heard[name]
     if t and GetTime() - t <= VN.HEARD_LIVE then return true end
+    -- the swarm's hello says which data a contact handles ("#LGHQ"): one that handles THIS addon's runs it (12-30: until
+    -- then only a player we had heard from counted, so on the one big channel VoidHonor sent to 12 random members)
+    local letter, s = KIND_OF[self.prefix], swarm()
+    if letter and s and s.Handles and swarmSpoke(name) and s:Handles(name, letter) then return true end
     if self.legacy and self:LegacyKept() then
         for _, n in ipairs(self.legacy.roster or {}) do if n == name then return true end end
     end
@@ -2470,9 +2474,18 @@ end
 
 -- players running this addon online: the old channel's count while it's kept, or the users heard lately
 function Obj:Others()
-    local n = 0
+    local n, counted = 0, {}
     local now = GetTime()
-    for name, t in pairs(self.heard) do if now - t <= VN.HEARD_LIVE and self:Reachable(name) then n = n + 1 end end
+    for name, t in pairs(self.heard) do
+        if now - t <= VN.HEARD_LIVE and self:Reachable(name) then n = n + 1; counted[name] = true end
+    end
+    -- and the swarm contacts that say they handle this addon's data (12-30: VoidHonor showed 0 while players ran it)
+    local letter = KIND_OF[self.prefix]
+    if letter then
+        for _, name in ipairs(swarmNames(letter)) do
+            if not counted[name] and self:Reachable(name) then n = n + 1; counted[name] = true end
+        end
+    end
     if self.legacy and self:LegacyKept() then
         local lo = self.legacy:Others()
         if lo then return math.max(lo, n) end

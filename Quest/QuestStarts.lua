@@ -40,9 +40,12 @@ end
 -- The crowd outvotes the seed: 3+ Void players took the quest somewhere else than the seed says (the user,
 -- 2026-11-26: the seed had Centaur Bracers at Jim'bek, a vendor with no quests; 5 players had seen it at Regthar
 -- Deathgate, but the crowd was only read when there was no seed at all).
+-- 12-30 (the user: our measured data replaces outside data): an outside seed spot (ext, from VoidDB's open data) falls
+-- to the normal 2+ players; one of our own measured spots still takes 3+ to overturn.
 local CROWD_OVER = 3
 local function crowdOver(s, h)
-    if not (s and s.m and h and h.m and (h.n or 0) >= CROWD_OVER) then return false end
+    local need = (s and s.ext) and 2 or CROWD_OVER
+    if not (s and s.m and h and h.m and (h.n or 0) >= need) then return false end
     if h.m ~= s.m then return true end
     return ((h.x or 0) - (s.x or 0)) ^ 2 + ((h.y or 0) - (s.y or 0)) ^ 2 > 0.02 ^ 2   -- 2% of the map apart
 end

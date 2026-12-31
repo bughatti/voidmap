@@ -269,7 +269,9 @@ end
 
 -- a quest's reward names paired with its item IDs (ns.Quests fields 10 and 11, same order): "A, B", "choose: A / B",
 -- "A; choose: B / C" (given first, then the choices), "unsplit: A / B" (which are a choice unknown: never "pick one").
--- -> { [itemID] = { name, pick } } | nil when the counts don't match
+-- -> { [itemID] = { name, pick } } | nil when there are more names than IDs. More IDs than names (12-30): items the quest
+-- window showed that we have no name for go at the END of the list (tools/cmd/forever-quests), so the names pair with
+-- the IDs from the front and the extras are left out.
 local function rewardsOf(names, ids)
     local given, chosen = names, ""
     local u = names:match("^unsplit: (.*)$")
@@ -285,10 +287,10 @@ local function rewardsOf(names, ids)
         for _, c in ipairs(split(chosen, " / ")) do c = trim(c); if c ~= "" then parts[#parts + 1] = { c, true } end end
     end
     local idl = split(ids, ",")
-    if #parts ~= #idl then return nil end
+    if #parts == 0 or #parts > #idl then return nil end
     local out = {}
-    for i, x in ipairs(idl) do
-        local id = x:match("^%d+$") and tonumber(x)
+    for i = 1, #parts do
+        local id = idl[i]:match("^%d+$") and tonumber(idl[i])
         if id then out[id] = parts[i] end
     end
     return out

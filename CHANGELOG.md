@@ -1,5 +1,15 @@
 # VoidMap Changelog
 
+## 0.6.1 — 2026-12-31
+
+- **Player data wins:** where Void players saw something themselves (you, or 2+ players agreeing), that now beats the open game data we ship to fill the gaps.
+- **Fresh game data:** the newest WoW Forever quest, NPC and item data (open data and Blizzard's), and the game's own tables from the newest build.
+- Quest givers: where 2+ players saw a giver now beats the shipped spot (it took 3); the GPS search uses those spots too.
+- Quest items: where players actually looted each quest item comes first, also from mobs the open data never listed.
+- Quest rewards: items the quest window showed that Blizzard's list lacked are added; reputation follows what was really paid (bonuses and maxed factions left out).
+- Dungeon marks: names our fights proved stand even when the old mob list doesn't have them (WoW Forever changed some mobs); about 1,000 proven looks ship now.
+- GPS: vendors list what players saw them sell, at the spot they stand; rares and NPCs stand where players saw them; farm spots for materials follow where players saw the mobs.
+
 ## 0.6.0 — 2026-12-30
 
 - **M opens VoidMap with the map in it:** the same tabs sit on the map, and M again closes it.
