@@ -263,7 +263,7 @@ local function Create()
     if pad then return pad end
     CreateBig()
     local width = BTN * 4 + GAP * 3
-    pad = CreateFrame("Frame", "VoidCheatSheetSermonPad", UIParent, "BackdropTemplate")
+    pad = CreateFrame("Frame", "VoidCheatSheetSermonPad", UIParent)
     pad:SetSize(width + 12, BTN + 36)
     pad:SetFrameStrata("HIGH")
     pad:SetClampedToScreen(true)
@@ -279,9 +279,10 @@ local function Create()
             VoidMapSheetsDB.sermonPos = { point = point, relPoint = relPoint, x = x, y = y }
         end })
     end
-    pad:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = VoidPX() })
-    pad:SetBackdropColor(0, 0, 0, 0.2)
-    pad:SetBackdropBorderColor(0, 0.78, 1, 0.2)
+    -- the Void look: the kit's floating box, kept see-through (it sits on screen mid-fight): the kit's navy and rim, faint
+    local K = ns.Kit
+    K.Popup(pad, 8)
+    K.Recolor(pad, { K.BG[1], K.BG[2], K.BG[3], 0.2 }, { K.A[1], K.A[2], K.A[3], 0.2 })
     local p = VoidMapSheetsDB.sermonPos
     if p then
         pad:SetPoint(p.point, UIParent, p.relPoint, p.x, p.y)
@@ -313,7 +314,7 @@ local function Create()
         b.glow = b:CreateTexture(nil, "BACKGROUND")
         b.glow:SetPoint("TOPLEFT", -3, 3)
         b.glow:SetPoint("BOTTOMRIGHT", 3, -3)
-        b.glow:SetColorTexture(1, 0.82, 0.1, 0.8)
+        b.glow:SetColorTexture(K.GOLD[1], K.GOLD[2], K.GOLD[3], 0.8)   -- the next one to press: gold (your action)
         b.glow:Hide()
         local hl = b:CreateTexture(nil, "HIGHLIGHT")
         hl:SetAllPoints()

@@ -147,16 +147,18 @@ function R:Hide()
     hideButton()
 end
 
+-- the popup's rim: a status colour (data, not the look): green = up, red = killed
+local UP, KILLED = { 0.2, 1, 0.4, 0.9 }, { 1, 0.3, 0.3, 0.9 }
 local function build()
-    pop = CreateFrame("Frame", "VoidGPSRarePopup", UIParent, "BackdropTemplate")
+    pop = CreateFrame("Frame", "VoidGPSRarePopup", UIParent)
     pop:SetSize(280, 74)
     pop:SetPoint("TOP", UIParent, "TOP", 0, -150)
     pop:SetFrameStrata("HIGH")
     -- drag to move, kept after a restart (the user, 11-12: every pop-up box movable)
     ns.Move(pop, { db = function() return VoidMapGPSDB end, key = "rarePopup", onMoved = function() alignButton() end })
-    pop:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = VoidPX() })
-    pop:SetBackdropColor(0.03, 0.08, 0.11, 0.94)
-    pop:SetBackdropBorderColor(0.2, 1, 0.4, 0.9)
+    local K = ns.Kit
+    K.Popup(pop)   -- the Void look: the kit's floating box (2027-01-01); its rim says up (green) or killed (red)
+    K.Recolor(pop, nil, UP)
     pop:Hide()
 
     pop.title = pop:CreateFontString(nil, "OVERLAY")
@@ -177,15 +179,8 @@ local function build()
     pop.note:SetJustifyH("LEFT")
     pop.note:SetTextColor(0.6, 0.6, 0.65)
 
-    local close = CreateFrame("Button", nil, pop)
+    local close = K.Close(pop, function() R:Hide() end)   -- the kit's close cross
     close:SetSize(18, 18)
-    close:SetPoint("TOPRIGHT", -4, -4)
-    local x = close:CreateFontString(nil, "OVERLAY")
-    x:SetFont("Fonts\\FRIZQT__.TTF", 13, "")
-    x:SetPoint("CENTER")
-    x:SetText("x")
-    x:SetTextColor(0.8, 0.4, 0.4)
-    close:SetScript("OnClick", function() R:Hide() end)
 
     -- the Target button: secure, on UIParent, over the popup's bottom-right corner (alignButton;
     -- nothing protected is anchored to the popup); created and set up out of combat only (a
@@ -199,15 +194,15 @@ local function build()
         tb:SetAttribute("type", "macro")
         tb:SetAttribute("macrotext", "")
         tb:Hide()
-        local bg = tb:CreateTexture(nil, "BACKGROUND")
-        bg:SetAllPoints()
-        bg:SetColorTexture(0.06, 0.25, 0.32, 1)
+        -- the kit's pill (only textures on the secure button: its template and attributes stay as made)
+        local function rim(a) return { K.A[1], K.A[2], K.A[3], a } end
+        K.Box(tb, K.ROW, rim(0.55), 8)
         local t = tb:CreateFontString(nil, "OVERLAY")
         t:SetFont("Fonts\\FRIZQT__.TTF", 11, "")
         t:SetPoint("CENTER")
         t:SetText("Target")
-        tb:SetScript("OnEnter", function() bg:SetColorTexture(0.1, 0.4, 0.5, 1) end)
-        tb:SetScript("OnLeave", function() bg:SetColorTexture(0.06, 0.25, 0.32, 1) end)
+        tb:SetScript("OnEnter", function(self) K.Recolor(self, nil, rim(1)) end)
+        tb:SetScript("OnLeave", function(self) K.Recolor(self, nil, rim(0.55)) end)
         tb.ready = true
         if pendingTarget and current then placeButton(pendingTarget) end
     end
@@ -220,7 +215,7 @@ function R:Show(name, cls, level)
     current = name
     pop.title:SetText(cls == "rareelite" and "RARE ELITE IS UP" or "RARE IS UP")
     pop.name:SetText(name .. ((level and level > 0) and ("  |cffaaaaaa" .. level .. "|r") or ""))
-    pop:SetBackdropBorderColor(0.2, 1, 0.4, 0.9)
+    ns.Kit.Recolor(pop, nil, UP)
     pop:Show()
     if placeButton(name) then
         pop.note:SetText("Target it, or close with x")
@@ -243,7 +238,7 @@ function R:ShowHidden(name, cls, level)
     pop.title:SetText((cls == "rareelite" and "RARE ELITE IS UP" or "RARE IS UP")
         .. ((level and level > 0) and ("  (level " .. level .. ")") or ""))
     pop.name:SetText(name)
-    pop:SetBackdropBorderColor(0.2, 1, 0.4, 0.9)
+    ns.Kit.Recolor(pop, nil, UP)
     pop.note:SetText("In a dungeon: no Target button (the game hides the name)")
     pop:Show()
     gen = gen + 1
@@ -257,7 +252,7 @@ function R:Dead(name, cls, how)
     if current == name and pop and pop:IsShown() then
         R:Log(name, cls, how, "killed")
         pop.title:SetText("KILLED")
-        pop:SetBackdropBorderColor(1, 0.3, 0.3, 0.9)
+        ns.Kit.Recolor(pop, nil, KILLED)
         pop.note:SetText("")
         hideButton()
         local mine = gen

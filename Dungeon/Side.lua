@@ -1390,9 +1390,7 @@ local function build()
     frame = CreateFrame("Frame", nil, W)
     S.frame = frame
     frame:SetFrameLevel(W.ScrollContainer:GetFrameLevel() + 21)
-    J.fill(frame, 0.07, 0.07, 0.09, 1):SetAllPoints()
-    local edge = J.fill(frame, A[1], A[2], A[3], 0.35, "BORDER")
-    edge:SetPoint("TOPLEFT"); edge:SetPoint("BOTTOMLEFT"); edge:SetWidth(1)
+    ns.Kit.Box(frame, ns.Kit.PANEL, ns.Kit.EDGE, 10)   -- a side panel on the map: the kit's card (as the quest list and the retail guide)
     frame:EnableMouse(true)
 
     head = J.text(frame, 12, "OUTLINE")

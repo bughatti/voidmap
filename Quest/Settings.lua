@@ -97,8 +97,6 @@ end
 -- re-reads live values when it's opened -- settings can also change from
 -- the guide panel's own Density button).
 ----------------------------------------------------------------------
-local SLIDER_N = 0
-
 local function tip(frame, title, body)
     if not body then return end
     frame:SetScript("OnEnter", function(s)
@@ -110,46 +108,35 @@ local function tip(frame, title, body)
     frame:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
-local function makeCheck(f, x, y, label, key, body)
-    local cb = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
-    cb:SetSize(24, 24); cb:SetPoint("TOPLEFT", x, y)
-    cb.text = cb:CreateFontString(nil, "OVERLAY"); VQ:SetFont(cb.text, 11)
-    cb.text:SetPoint("LEFT", cb, "RIGHT", 2, 0); cb.text:SetText(label)
-    cb:SetChecked(VQ:Get(key) and true or false)
-    cb:SetScript("OnClick", function(s) VQ:Set(key, s:GetChecked() and true or false) end)
+-- the kit's tick box (K.Check, 16 px) centred where the old 24 px one sat
+local function kitCheck(f, x, y, label, get, set, body)
+    local cb = ns.Kit.Check(f, label, function(_, v) set(v) end)
+    cb:SetPoint("TOPLEFT", x + 4, y - 4)
+    cb:SetChecked(get() and true or false)
     tip(cb, label, body)
-    f._sync[#f._sync + 1] = function() cb:SetChecked(VQ:Get(key) and true or false) end
+    f._sync[#f._sync + 1] = function() cb:SetChecked(get() and true or false) end
     return cb
 end
 
+local function makeCheck(f, x, y, label, key, body)
+    return kitCheck(f, x, y, label, function() return VQ:Get(key) end, function(v) VQ:Set(key, v and true or false) end, body)
+end
+
 local function makeSlider(f, x, y, w, label, key, minv, maxv, step, plain)
-    SLIDER_N = SLIDER_N + 1
-    local name = "VoidQuestSetSlider" .. SLIDER_N
-    local s = CreateFrame("Slider", name, f, "OptionsSliderTemplate")
-    s:SetPoint("TOPLEFT", x, y); s:SetWidth(w)
-    s:SetMinMaxValues(minv, maxv); s:SetValueStep(step); s:SetObeyStepOnDrag(true)
-    local low, high, txt = _G[name .. "Low"], _G[name .. "High"], _G[name .. "Text"]
-    if low then low:SetText("") end
-    if high then high:SetText("") end
-    local function label_of(v)
-        if plain then return ("%s: |cff55ff55%.0f|r"):format(label, v) end   -- a size, not a percent
-        return ("%s: |cff55ff55%.0f%%|r"):format(label, v * 100)
-    end
-    local function setLabel(v) if txt then txt:SetText(label_of(v)) end end
-    s:SetValue(VQ:Get(key)); setLabel(VQ:Get(key))
-    s:SetScript("OnValueChanged", function(_, v)
-        v = math.floor(v / step + 0.5) * step
-        setLabel(v)
-        VQ:Set(key, v)
-    end)
-    f._sync[#f._sync + 1] = function() s:SetValue(VQ:Get(key)); setLabel(VQ:Get(key)) end
+    local fmt = plain and function(v) return ("%.0f"):format(v) end   -- a size, not a percent
+        or function(v) return ("%.0f%%"):format(v * 100) end
+    local s = ns.Kit.Slider(f, w, label, minv, maxv, step, fmt,
+        function() return VQ:Get(key) end, function(v) VQ:Set(key, v) end)
+    s:SetPoint("TOPLEFT", x, y + 18)   -- the kit's slider carries its label on top (the old one hung it above the bar)
+    s:Sync()
+    f._sync[#f._sync + 1] = function() s:Sync() end
     return s
 end
 
 -- A button's text must fit inside it: widen it to the text (+ padding), never below minW.
 -- (Fixed widths let "My quests (all, not just campaign)..." spill out both sides, 2026-11-05.)
 local function fitButton(b, minW)
-    local fs = b:GetFontString()
+    local fs = b.text or b:GetFontString()   -- the kit's button keeps its words in b.text
     local tw = fs and fs:GetStringWidth() or 0
     b:SetWidth(math.max(minW or 0, math.ceil(tw) + 20))
     return b:GetWidth()
@@ -159,47 +146,38 @@ VQ.FitButton = fitButton
 local function makeSegment(f, x, y, label, key, opts)
     local fs = f:CreateFontString(nil, "OVERLAY"); VQ:SetFont(fs, 11)
     fs:SetPoint("TOPLEFT", x, y - 2); fs:SetText(label)
-    local btns, bx = {}, x + 96
-    local function hl()
-        for _, b in ipairs(btns) do
-            if b.val == VQ:Get(key) then b:LockHighlight() else b:UnlockHighlight() end
-        end
-    end
-    for _, o in ipairs(opts) do
-        local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        b:SetHeight(20); b:SetPoint("TOPLEFT", bx, y)
-        b:SetText(o.text); b.val = o.val
-        bx = bx + fitButton(b, 52) + 3
-        b:SetScript("OnClick", function() VQ:Set(key, o.val); hl() end)
-        btns[#btns + 1] = b
-    end
+    local defs = {}
+    for _, o in ipairs(opts) do defs[#defs + 1] = { o.val, o.text } end
+    local seg
+    seg = ns.Kit.Segments(f, defs, 60, function(v) VQ:Set(key, v); seg:Select(VQ:Get(key)) end)
+    seg[1]:SetPoint("TOPLEFT", x + 96, y + 1)
+    local function hl() seg:Select(VQ:Get(key)) end
     hl()
     f._sync[#f._sync + 1] = hl
-    return btns
+    return seg
 end
 
 local function header(f, x, y, text)
+    local K = ns.Kit
     local fs = f:CreateFontString(nil, "OVERLAY"); VQ:SetFont(fs, 12, "OUTLINE")
-    fs:SetPoint("TOPLEFT", x, y); fs:SetText("|cff8fd6ff" .. text .. "|r")
-    local ln = f:CreateTexture(nil, "ARTWORK"); ln:SetColorTexture(0.3, 0.6, 0.9, 0.4)
-    ln:SetPoint("TOPLEFT", fs, "BOTTOMLEFT", 0, -2); ln:SetSize(330, 1)
+    fs:SetPoint("TOPLEFT", x, y); fs:SetText(K.ICE .. text .. "|r")
+    local ln = f:CreateTexture(nil, "ARTWORK"); ln:SetTexture("Interface\\Buttons\\WHITE8X8")
+    ln:SetVertexColor(K.A[1], K.A[2], K.A[3], 0.4)
+    ln:SetPoint("TOPLEFT", fs, "BOTTOMLEFT", 0, -2); ln:SetWidth(330); K.Hairline(ln, "h")
 end
 
 ----------------------------------------------------------------------
 function mod:EnsurePanel()
     if self.frame then return self.frame end
-    local f = CreateFrame("Frame", "VoidQuestSettings", UIParent, "BackdropTemplate")
+    local K = ns.Kit   -- VoidKit.lua loads after the quest files: read it when the window is first made
+    local f = CreateFrame("Frame", "VoidQuestSettings", UIParent)
     f._sync = {}
     f:SetSize(372, 844); f:SetPoint("CENTER"); f:SetFrameStrata("DIALOG"); f:SetToplevel(true)
     f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
     ns.Move(f, { db = function() return VoidMapQuestDB end, key = "settings" })   -- drag + kept after a restart (VoidMove.lua)
     f:SetClampedToScreen(true)
-    VQ:CreateBackdrop(f, 0.96)
-
-    local title = f:CreateFontString(nil, "OVERLAY"); VQ:SetFont(title, 15, "OUTLINE")
-    title:SetPoint("TOP", 0, -10); title:SetText("|cff8fd6ffVoidMap|r quest guide settings")
-    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton"); close:SetPoint("TOPRIGHT", 2, 2)
+    K.Window(f, { title = K.ICE .. "VoidMap|r quest guide settings" })
 
     local x, y = 16, -42
     header(f, x, y, "Hands-free (auto)"); y = y - 24
@@ -224,17 +202,14 @@ function mod:EnsurePanel()
     -- WoW Forever has its own tier (foreverDensity, Chains.lua C:InScope)
     makeSegment(f, x, y, "Density", ns.Quests and "foreverDensity" or "density", { { val = "min", text = "Min" }, { val = "mid", text = "Mid" }, { val = "max", text = "Max" } }); y = y - 26
     makeSegment(f, x, y, "Zone order", "zoneOrder", { { val = "nearest", text = "Nearest" }, { val = "grouped", text = "Grouped" } }); y = y - 28
-    local csb = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    csb:SetSize(220, 20); csb:SetPoint("TOPLEFT", x, y); csb:SetText("Select campaign to follow..."); fitButton(csb, 220)
-    csb:SetScript("OnClick", function() if VQ.Guide and VQ.Guide.ToggleCampaignSelect then VQ.Guide:ToggleCampaignSelect() end end)
+    local csb = K.Button(f, "Select campaign to follow...", 220, function() if VQ.Guide and VQ.Guide.ToggleCampaignSelect then VQ.Guide:ToggleCampaignSelect() end end)
+    csb:SetPoint("TOPLEFT", x, y); fitButton(csb, 220)
     y = y - 26
-    local qlb = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    qlb:SetSize(220, 20); qlb:SetPoint("TOPLEFT", x, y); qlb:SetText("My quests (all, not just campaign)..."); fitButton(qlb, 220)
-    qlb:SetScript("OnClick", function() if VQ.Guide and VQ.Guide.ToggleQuestLog then VQ.Guide:ToggleQuestLog() end end)
+    local qlb = K.Button(f, "My quests (all, not just campaign)...", 220, function() if VQ.Guide and VQ.Guide.ToggleQuestLog then VQ.Guide:ToggleQuestLog() end end)
+    qlb:SetPoint("TOPLEFT", x, y); fitButton(qlb, 220)
     y = y - 26
-    local zgb = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    zgb:SetSize(220, 20); zgb:SetPoint("TOPLEFT", x, y); zgb:SetText("Zone guides (leveling)..."); fitButton(zgb, 220)
-    zgb:SetScript("OnClick", function() if VQ.Zones then VQ.Zones:ToggleWindow() end end)
+    local zgb = K.Button(f, "Zone guides (leveling)...", 220, function() if VQ.Zones then VQ.Zones:ToggleWindow() end end)
+    zgb:SetPoint("TOPLEFT", x, y); fitButton(zgb, 220)
     y = y - 34
 
     header(f, x, y, "Guide panel"); y = y - 24
@@ -257,24 +232,11 @@ function mod:EnsurePanel()
         -- "Help others change layer": ONE switch for every Void addon (LayerHelp.lua); the hub has the same one
         local LH = rawget(_G, "VoidLayerHelp")
         if LH and rawget(_G, "VoidLayerCore") then
-            local cb = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
-            cb:SetSize(24, 24); cb:SetPoint("TOPLEFT", x, y)
-            cb.text = cb:CreateFontString(nil, "OVERLAY"); VQ:SetFont(cb.text, 11)
-            cb.text:SetPoint("LEFT", cb, "RIGHT", 2, 0); cb.text:SetText(LH.LABEL)
-            cb:SetChecked(LH.On())
-            cb:SetScript("OnClick", function(s) LH.Set(s:GetChecked() and true or false) end)
-            tip(cb, LH.LABEL, LH.TIP)
-            f._sync[#f._sync + 1] = function() cb:SetChecked(LH.On()) end
+            kitCheck(f, x, y, LH.LABEL, LH.On, function(v) LH.Set(v and true or false) end, LH.TIP)
             y = y - 24
             if LH.AfkOn then   -- only while away (AFK), 12-30
-                local ab = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
-                ab:SetSize(24, 24); ab:SetPoint("TOPLEFT", x, y)
-                ab.text = ab:CreateFontString(nil, "OVERLAY"); VQ:SetFont(ab.text, 11)
-                ab.text:SetPoint("LEFT", ab, "RIGHT", 2, 0); ab.text:SetText("Help only while I'm away (AFK)")
-                ab:SetChecked(LH.AfkOn())
-                ab:SetScript("OnClick", function(s) LH.SetAfk(s:GetChecked() and true or false) end)
-                tip(ab, "Help only while I'm away (AFK)", "Help others change layer only while you're away (AFK). Off: whenever you're solo and out of combat.")
-                f._sync[#f._sync + 1] = function() ab:SetChecked(LH.AfkOn()) end
+                kitCheck(f, x, y, "Help only while I'm away (AFK)", LH.AfkOn, function(v) LH.SetAfk(v and true or false) end,
+                    "Help others change layer only while you're away (AFK). Off: whenever you're solo and out of combat.")
                 y = y - 24
             end
             f:SetHeight(970)

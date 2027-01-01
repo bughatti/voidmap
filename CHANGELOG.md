@@ -1,5 +1,10 @@
 # VoidMap Changelog
 
+## 0.9.0 — 2027-01-01
+
+- **One look everywhere:** every VoidMap window now has the same rounded navy Void look as the map window. That covers the quest guide (Quest Book, zone lists, settings, route plan, weekly keys, quest LFG), the GPS box, search and cards, the dungeon guide (boss cards, loot roll and loot windows, BoE handout, import, the marking board) and the retail cheat sheets.
+- Lists scroll with a slim bar; edit boxes let go when you press Escape.
+
 ## 0.8.0 — 2027-01-01
 
 - **One quest page:** click any quest (beside the map, in the Quest Book, the zone lists or a search) for its page: what to do, where it starts, what comes first, worth it or not, the rewards, other VoidMap players on it, and a gold **Show the way**. It opens right over the list you clicked; right-click a quest to go straight to the way there.

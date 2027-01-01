@@ -243,6 +243,59 @@ function K.GoldButton(parent, label, w, h, onClick)
     return b
 end
 
+-- the close cross: a 24 px rounded box, the cross drawn from two lines (the VoidMap window's and VoidBars' own)
+function K.Close(parent, onClick)
+    local x = K.Button(parent, "", 24, onClick)
+    x:SetHeight(24)
+    x:SetPoint("TOPRIGHT", -6, -4)
+    for _, angle in ipairs({ math.pi / 4, -math.pi / 4 }) do
+        local l = x:CreateTexture(nil, "OVERLAY")
+        l:SetTexture(WHITE)
+        l:SetSize(14, 2)
+        l:SetPoint("CENTER")
+        l:SetRotation(angle)
+        l:SetVertexColor(0.85, 0.85, 0.9)
+    end
+    return x
+end
+
+-- a window (2027-01-01, the user: "voidquest doesnt seem to have the common look, neither does the voidgps box"): the
+-- rounded Void panel with the icy rim + glow, a 31 px title bar (icon, title, close cross) and a hairline under it, as
+-- the VoidMap window. opts: title, icon (texture), onClose (default: hide), noClose. Sets f.title, f.icon, f.close,
+-- f.top (where the page starts under the bar). Made once per frame; a second call only sets the title.
+function K.Window(f, opts)
+    opts = opts or {}
+    if f._kitWin then
+        if opts.title then f.title:SetText(opts.title) end
+        return f
+    end
+    f._kitWin = true
+    K.Box(f, K.BG, { K.A[1], K.A[2], K.A[3], 0.85 }, 14, true)
+    local x0 = 12
+    if opts.icon then
+        f.icon = f:CreateTexture(nil, "ARTWORK")
+        f.icon:SetSize(16, 16); f.icon:SetPoint("TOPLEFT", 10, -8)
+        f.icon:SetTexture(opts.icon); f.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        x0 = 32
+    end
+    f.title = K.Text(f, "GameFontNormal", opts.title)
+    f.title:SetPoint("TOPLEFT", x0, -10)
+    f.title:SetPoint("RIGHT", -36, 0)
+    f.title:SetWordWrap(false)
+    if not opts.noClose then f.close = K.Close(f, opts.onClose or function() f:Hide() end) end
+    local line = f:CreateTexture(nil, "ARTWORK"); line:SetTexture(WHITE)
+    line:SetPoint("TOPLEFT", 14, -31); line:SetPoint("TOPRIGHT", -14, -31)
+    line:SetVertexColor(K.A[1], K.A[2], K.A[3], 0.25); K.Hairline(line, "h")
+    f.top = 32
+    return f
+end
+
+-- a floating box with no title bar (the GPS box, alerts, small helpers beside a game window): the window's navy with a
+-- quieter rim and its glow. r = corner radius (default 10).
+function K.Popup(f, r)
+    return K.Box(f, K.BG, { K.A[1], K.A[2], K.A[3], 0.6 }, r or 10, true)
+end
+
 -- a switch between a few views: one pill, the picked one lit (selection navy, bright words), the rest quiet (the map's
 -- Quests / Dungeons / Explore, the picked mockups 12-28). s = K.Segmented(parent, h); b = s:Add(label, tip, onClick[, order]);
 -- b:SetSelected(v); b:SetLabel(t). Segments sit by order (then as added); it grows as they come (anchor LEFT or RIGHT).
@@ -479,6 +532,71 @@ function K.List(parent, rowH, make, fill)
         end)
     end)
     return L
+end
+
+-- an input field (2027-01-01, Codex: dropping Blizzard's input box template dropped its keys): an EditBox in the kit's
+-- field box, with what the template gave it (Esc leaves the box; the picked text is let go when you leave) and the icy
+-- rim while you type (as K.Search). A script the screen set before is kept; set your own after, with HookScript for
+-- OnEditFocusGained / OnEditFocusLost. r = corner radius (default 6).
+function K.Field(e, r)
+    K.Box(e, K.FIELD, K.EDGE, r or 6)
+    if not e:GetScript("OnEscapePressed") then e:SetScript("OnEscapePressed", e.ClearFocus) end
+    e:HookScript("OnEditFocusGained", function(s) K.Recolor(s, nil, { K.A[1], K.A[2], K.A[3], 0.9 }) end)
+    e:HookScript("OnEditFocusLost", function(s) K.Recolor(s, nil, K.EDGE); s:HighlightText(0, 0) end)
+    return e
+end
+
+-- a scroll box (2027-01-01: the older screens used Blizzard's scroll frame template): a plain ScrollFrame with the kit's
+-- slim track + thumb just right of it (where the template's bar sat, 8 px out), mouse wheel, a thumb you can drag. Use it
+-- like the template: s:SetScrollChild(child); s.ScrollBar:SetValue(v) / GetValue() / GetMinMaxValues() work too. A long
+-- text: an EditBox (multi-line) as the child. step = pixels per wheel notch (default 40). Callers add their own scripts
+-- with HookScript (the thumb follows OnVerticalScroll / OnScrollRangeChanged / OnSizeChanged).
+function K.Scroll(parent, name, step)
+    local s = CreateFrame("ScrollFrame", name, parent)
+    s:EnableMouseWheel(true)
+    local track = CreateFrame("Frame", nil, s)
+    track:SetPoint("TOPLEFT", s, "TOPRIGHT", 8, 0); track:SetPoint("BOTTOMLEFT", s, "BOTTOMRIGHT", 8, 0); track:SetWidth(5)
+    local tbg = track:CreateTexture(nil, "BACKGROUND"); tbg:SetAllPoints(); tbg:SetColorTexture(1, 1, 1, 0.05)
+    local thumb = CreateFrame("Button", nil, track)
+    thumb:SetWidth(5)
+    local th = thumb:CreateTexture(nil, "ARTWORK"); th:SetAllPoints(); th:SetColorTexture(K.A[1], K.A[2], K.A[3], 0.55)
+    s.ScrollBar, s.track, s.thumb = track, track, thumb
+    local function range() return s:GetVerticalScrollRange() or 0 end
+    function s:UpdateThumb()
+        local r, h = range(), track:GetHeight() or 0
+        if r <= 0 or h <= 0 then track:Hide() return end
+        track:Show()
+        local view = s:GetHeight() or 0
+        local size = math.max(16, h * view / (view + r))
+        thumb:SetHeight(size)
+        thumb:ClearAllPoints()
+        thumb:SetPoint("TOP", track, "TOP", 0, -(h - size) * math.min(1, (s:GetVerticalScroll() or 0) / r))
+    end
+    function track:GetValue() return s:GetVerticalScroll() or 0 end
+    function track:SetValue(v)
+        -- a list of secure buttons (bag slots) can't scroll in a fight: the game blocks it (Codex Astra 01-01)
+        if InCombatLockdown() and s:IsProtected() then return end
+        s:SetVerticalScroll(math.max(0, math.min(tonumber(v) or 0, range())))
+        s:UpdateThumb()
+    end
+    function track:GetMinMaxValues() return 0, range() end
+    function track:SetMinMaxValues() end
+    s:SetScript("OnMouseWheel", function(_, d) track:SetValue(track:GetValue() - d * (step or 40)) end)
+    s:SetScript("OnScrollRangeChanged", function() track:SetValue(track:GetValue()) end)   -- keeps it in range
+    s:SetScript("OnVerticalScroll", function(self) self:UpdateThumb() end)
+    s:SetScript("OnSizeChanged", function(self) self:UpdateThumb() end)
+    thumb:SetScript("OnMouseDown", function(t)
+        local _, y = GetCursorPosition()
+        t.dragY, t.dragV = y / (t:GetEffectiveScale() or 1), track:GetValue()
+        t:SetScript("OnUpdate", function(u)
+            if not IsMouseButtonDown("LeftButton") then u:SetScript("OnUpdate", nil) return end
+            local _, cy = GetCursorPosition()
+            cy = cy / (u:GetEffectiveScale() or 1)
+            local room = (track:GetHeight() or 0) - (u:GetHeight() or 0)
+            if room > 0 then track:SetValue(u.dragV + (u.dragY - cy) / room * range()) end
+        end)
+    end)
+    return s
 end
 
 -- a row of toggle buttons where one is on (filters): defs = { { key, label } }, onPick(key)
@@ -784,6 +902,7 @@ end
 function K.FromBlizzardSettings(categoryName, firstTitle, per)
     per = per or 14
     local cat = type(categoryName) == "table" and categoryName or K.SettingsCategory(categoryName)   -- a name, or the category itself (a subcategory)
+    if cat and cat.voidSettings then cat = cat.voidSettings end   -- a kit page (K.OptionsPage): the settings it shows
     local layout = cat and SettingsPanel and SettingsPanel.GetLayout and SettingsPanel:GetLayout(cat)
     local inits = layout and layout.GetInitializers and layout:GetInitializers()
     if not inits then return nil end
@@ -841,6 +960,39 @@ function K.FromBlizzardSettings(categoryName, firstTitle, per)
         end
     end
     return out
+end
+
+-- a page in the game's Options -> AddOns list drawn with the kit (2027-01-01, the user: "this was a settings page": the
+-- Blizzard-made pages still had Blizzard's tick boxes and sliders). settingsCategory = a vertical category made with
+-- Settings.RegisterVerticalLayoutCategory and NOT added to the list: it only holds the settings (the Void windows read
+-- it too); this page shows them as a K.SettingsPage. parent = the page to sit under (nil: an entry of its own).
+-- filter(blocks) may drop items. Returns the page's category (Settings.OpenToCategory(cat:GetID()) opens it).
+function K.OptionsPage(name, settingsCategory, firstTitle, parent, colW, filter)
+    if not (Settings and Settings.RegisterCanvasLayoutCategory) then return nil end
+    local page = CreateFrame("Frame")
+    page:Hide()
+    K.Box(page, K.PANEL, K.EDGE, 10)
+    page:SetScript("OnShow", function(p)
+        if p.settings then if p.settings.Sync then p.settings:Sync() end return end
+        local blocks = K.FromBlizzardSettings(settingsCategory, firstTitle)
+        if not blocks or #blocks == 0 then return end
+        if filter then filter(blocks) end
+        local title = K.Text(p, "GameFontNormalLarge", K.ICE .. name .. "|r")
+        title:SetPoint("TOPLEFT", 16, -14)
+        local body = CreateFrame("Frame", nil, p)
+        body:SetPoint("TOPLEFT", 6, -40); body:SetPoint("BOTTOMRIGHT", -6, 6)
+        p.settings = K.SettingsPage(body, blocks, colW or 300)
+        p.settings:Sync()   -- made while shown: its own OnShow never ran, so read the values now
+    end)
+    local cat
+    if parent then
+        cat = Settings.RegisterCanvasLayoutSubcategory(parent, page, name)
+    else
+        cat = Settings.RegisterCanvasLayoutCategory(page, name)
+        Settings.RegisterAddOnCategory(cat)
+    end
+    if cat then cat.voidSettings = settingsCategory end   -- found by name, the page leads to its settings
+    return cat
 end
 
 -- An addon's hand-drawn Blizzard Options panel (a canvas category, e.g. VoidSequencer's rotation editor), shown inside

@@ -340,18 +340,16 @@ local W = 380
 
 function mod:Ensure()
     if self.win then return self.win end
-    local p = CreateFrame("Frame", "VoidQuestCofferKeys", UIParent, "BackdropTemplate")
+    local K = ns.Kit   -- VoidKit.lua loads after the quest files: read it when the window is first made
+    local p = CreateFrame("Frame", "VoidQuestCofferKeys", UIParent)
     p:SetSize(W, 300); p:SetPoint("CENTER", UIParent, "CENTER", -200, 40); p:SetClampedToScreen(true)
     p:SetFrameStrata("FULLSCREEN_DIALOG"); p:SetToplevel(true)
     p:SetMovable(true); p:EnableMouse(true); p:RegisterForDrag("LeftButton")
     p:SetScript("OnDragStart", p.StartMoving); p:SetScript("OnDragStop", p.StopMovingOrSizing)
     ns.Move(p, { db = function() return VoidMapQuestDB end, key = "cofferKeys" })   -- drag + kept after a restart (VoidMove.lua)
-    VQ:CreateBackdrop(p, 0.96)
-    p.title = p:CreateFontString(nil, "OVERLAY"); VQ:SetFont(p.title, 13, "OUTLINE")
-    p.title:SetPoint("TOP", 0, -8); p.title:SetText("Coffer Keys \226\128\148 this week")
-    local close = CreateFrame("Button", nil, p, "UIPanelCloseButton"); close:SetPoint("TOPRIGHT", 2, 2)
+    K.Window(p, { title = K.ICE .. "Coffer Keys \226\128\148 this week|r" })   -- the kit's window: title bar + close
     p.sum = p:CreateFontString(nil, "OVERLAY"); VQ:SetFont(p.sum, 11)
-    p.sum:SetPoint("TOPLEFT", 12, -30); p.sum:SetWidth(W - 24); p.sum:SetJustifyH("LEFT"); p.sum:SetSpacing(2)
+    p.sum:SetPoint("TOPLEFT", 12, -38); p.sum:SetWidth(W - 24); p.sum:SetJustifyH("LEFT"); p.sum:SetSpacing(2)
     p.rows, p.heads = {}, {}
     p.foot = p:CreateFontString(nil, "OVERLAY"); VQ:SetFont(p.foot, 10)
     p.foot:SetWidth(W - 24); p.foot:SetJustifyH("LEFT"); p.foot:SetTextColor(.6, .6, .6)
@@ -383,7 +381,7 @@ end
 local function Head(p, i)
     local h = p.heads[i]
     if h then return h end
-    h = p:CreateFontString(nil, "OVERLAY"); VQ:SetFont(h, 11, "OUTLINE"); h:SetTextColor(0, .78, 1)
+    h = p:CreateFontString(nil, "OVERLAY"); VQ:SetFont(h, 11, "OUTLINE"); h:SetTextColor(ns.Kit.A[1], ns.Kit.A[2], ns.Kit.A[3])   -- headers: the kit's icy
     p.heads[i] = h
     return h
 end
@@ -434,7 +432,7 @@ function mod:Refresh()
     p.sum:SetText(table.concat(lines, "\n"))
 
     local capped = st.shardKeys <= 0
-    local y = -30 - p.sum:GetStringHeight() - 10
+    local y = -38 - p.sum:GetStringHeight() - 10   -- under the kit window's title bar
     local ri, hi = 0, 0
     local function head(text)
         hi = hi + 1

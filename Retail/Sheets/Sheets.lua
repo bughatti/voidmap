@@ -219,6 +219,7 @@ local function SetBossPortrait(hostFrame, boss)
             local a = hostFrame._titleAnchorPortrait
             hostFrame.title:ClearAllPoints()
             hostFrame.title:SetPoint(a.point, a.x, a.y)
+            if a.right then hostFrame.title:SetPoint("RIGHT", a.right, 0) end   -- (the kit window: clear of Share and the close cross)
         end
         return true
     else
@@ -227,6 +228,7 @@ local function SetBossPortrait(hostFrame, boss)
             local a = hostFrame._titleAnchor
             hostFrame.title:ClearAllPoints()
             hostFrame.title:SetPoint(a.point, a.x, a.y)
+            if a.right then hostFrame.title:SetPoint("RIGHT", a.right, 0) end   -- (the kit window: clear of Share and the close cross)
         end
         return false
     end
@@ -267,13 +269,10 @@ local frame
 local function CreateCheatFrame()
     if frame then return frame end
 
-    local f = CreateFrame("Frame", "VoidCheatSheetFrame", UIParent, "BackdropTemplate")
+    local f = CreateFrame("Frame", "VoidCheatSheetFrame", UIParent)
     f:SetSize(420, 500)
     f:SetPoint("RIGHT", UIParent, "RIGHT", -20, 0)
     f:SetFrameStrata("HIGH")
-    f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = VoidPX() })
-    f:SetBackdropColor(0.05, 0.05, 0.07, 0.95)
-    f:SetBackdropBorderColor(0, 0.78, 1, 0.4)
     f:SetMovable(true)
     f:SetResizable(true)
     f:SetResizeBounds(250, 200, 800, 900)
@@ -326,28 +325,16 @@ local function CreateCheatFrame()
         f:SetSize(VoidMapSheetsDB.size.w, VoidMapSheetsDB.size.h)
     end
 
-    -- Close button
-    local close = CreateFrame("Button", nil, f)
-    close:SetSize(20, 20)
-    close:SetPoint("TOPRIGHT", -4, -4)
-    close:SetNormalFontObject(GameFontNormal)
-    local closeTxt = close:CreateFontString(nil, "OVERLAY")
-    closeTxt:SetFont(FONT, 14, "OUTLINE")
-    closeTxt:SetText("|cFFFF4444x|r")
-    closeTxt:SetAllPoints()
-    close:SetScript("OnClick", function() f:Hide() end)
+    -- The Void look: the kit's window (title bar with the title + close cross, rounded navy, icy rim; 2027-01-01)
+    local K = ns.Kit
+    K.Window(f, { title = "" })
+    f.title:SetTextColor(K.A[1], K.A[2], K.A[3])
+    f.title:SetPoint("RIGHT", -92, 0)   -- clear of Share and the close cross
 
-    -- Share button (post TL;DR to party/raid chat)
-    local shareBtn = CreateFrame("Button", nil, f)
-    shareBtn:SetSize(50, 18)
-    shareBtn:SetPoint("TOPRIGHT", -28, -5)
-    local shareBg = shareBtn:CreateTexture(nil, "BACKGROUND")
-    shareBg:SetAllPoints()
-    shareBg:SetColorTexture(0, 0.5, 0.7, 0.3)
-    local shareTxt = shareBtn:CreateFontString(nil, "OVERLAY")
-    shareTxt:SetFont(FONT, 10, "OUTLINE")
-    shareTxt:SetText(C_CYAN .. "Share|r")
-    shareTxt:SetAllPoints()
+    -- Share button (post TL;DR to party/raid chat): the kit's pill
+    local shareBtn = K.Button(f, "Share", 50)
+    shareBtn:SetHeight(18)
+    shareBtn:SetPoint("RIGHT", f.close, "LEFT", -4, 0)
     shareBtn:SetScript("OnClick", function()
         if f.currentBoss then
             local channel = GetShareChannel()
@@ -366,36 +353,29 @@ local function CreateCheatFrame()
             end
         end
     end)
-    shareBtn:SetScript("OnEnter", function(self)
-        shareBg:SetColorTexture(0, 0.6, 0.8, 0.5)
+    shareBtn:HookScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
         GameTooltip:SetText("Post boss TL;DR + role tip to party/raid chat")
         GameTooltip:Show()
     end)
-    shareBtn:SetScript("OnLeave", function()
-        shareBg:SetColorTexture(0, 0.5, 0.7, 0.3)
+    shareBtn:HookScript("OnLeave", function()
         GameTooltip:Hide()
     end)
 
-    -- Boss portrait (optional, set via SetBossPortrait)
+    -- Boss portrait (optional, set via SetBossPortrait): in the kit's title bar, the title beside it
     local portrait = f:CreateTexture(nil, "ARTWORK")
-    portrait:SetSize(40, 40)
-    portrait:SetPoint("TOPLEFT", 8, -4)
+    portrait:SetSize(22, 22)
+    portrait:SetPoint("TOPLEFT", 8, -5)
     portrait:Hide()
     f.portrait = portrait
 
-    -- Title
-    local title = f:CreateFontString(nil, "OVERLAY")
-    title:SetFont(FONT, 14, "OUTLINE")
-    title:SetPoint("TOPLEFT", 12, -8)
-    title:SetTextColor(0, 0.78, 1)
-    f.title = title
-    f._titleAnchor = { point = "TOPLEFT", x = 12, y = -8 }
-    f._titleAnchorPortrait = { point = "TOPLEFT", x = 54, y = -8 }
+    -- Title: the kit's (K.Window made f.title)
+    f._titleAnchor = { point = "TOPLEFT", x = 12, y = -10, right = -92 }
+    f._titleAnchorPortrait = { point = "TOPLEFT", x = 36, y = -10, right = -92 }
 
     -- Scroll frame
     local sf = CreateFrame("ScrollFrame", nil, f)
-    sf:SetPoint("TOPLEFT", 8, -28)
+    sf:SetPoint("TOPLEFT", 8, -(f.top + 4))
     sf:SetPoint("BOTTOMRIGHT", -8, 8)
     sf:EnableMouseWheel(true)
 
@@ -412,7 +392,7 @@ local function CreateCheatFrame()
     -- Scroll indicator
     local sInd = sf:CreateTexture(nil, "OVERLAY")
     sInd:SetWidth(3)
-    sInd:SetColorTexture(1, 1, 1, 0.12)
+    sInd:SetColorTexture(K.A[1], K.A[2], K.A[3], 0.55)   -- the kit list's thumb colour
     sInd:SetPoint("TOPRIGHT", 0, 0)
     sInd:SetHeight(20)
     sInd:Hide()
@@ -473,15 +453,13 @@ local ShowBoss
 local function CreateTooltipFrame()
     if tooltipFrame then return tooltipFrame end
 
-    local f = CreateFrame("Frame", "VoidCheatSheetTooltip", UIParent, "BackdropTemplate")
+    local f = CreateFrame("Frame", "VoidCheatSheetTooltip", UIParent)
     f:SetSize(300, 120)
     -- Default LEFT of the objective-tracker column: the old (-20, -200) spot sat directly
     -- on top of the quest tracker under the minimap. Drag to taste -- position persists.
     f:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -440, -180)
     f:SetFrameStrata("HIGH")
-    f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = VoidPX() })
-    f:SetBackdropColor(0.05, 0.05, 0.07, 0.92)
-    f:SetBackdropBorderColor(0, 0.78, 1, 0.5)
+    ns.Kit.Popup(f, 8)   -- the Void look: the kit's floating box (2027-01-01)
     f:SetMovable(true)
     f:SetClampedToScreen(true)
     f:EnableMouse(true)
@@ -532,7 +510,7 @@ local function CreateTooltipFrame()
     local title = f:CreateFontString(nil, "OVERLAY")
     title:SetFont(FONT, 12, "OUTLINE")
     title:SetPoint("TOPLEFT", 8, -6)
-    title:SetTextColor(0, 0.78, 1)
+    title:SetTextColor(ns.Kit.A[1], ns.Kit.A[2], ns.Kit.A[3])
     f.title = title
     f._titleAnchor = { point = "TOPLEFT", x = 8, y = -6 }
     f._titleAnchorPortrait = { point = "TOPLEFT", x = 40, y = -6 }

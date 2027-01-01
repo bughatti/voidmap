@@ -1582,8 +1582,8 @@ end
 function mod:UpdateMapButton()
     local b = self.mapBtn
     if not b then return end
-    b:SetText(self:ArrowOn() and "VQ arrow: |cff55ff55ON|r" or "VQ arrow: |cffff5555OFF|r")
-    b:SetWidth((b:GetFontString():GetStringWidth() or 80) + 18)
+    b:SetLabel(self:ArrowOn() and "VQ arrow: |cff55ff55ON|r" or "VQ arrow: |cffff5555OFF|r")
+    b:SetWidth((b.text:GetStringWidth() or 80) + 18)
 end
 
 function mod:EnsureMapButton()
@@ -1591,15 +1591,14 @@ function mod:EnsureMapButton()
     -- bottom-center of the map: top-left is where the floor dropdown sits (it covered the
     -- button in the Labyrinth, 2026-10-26), and map pins draw well above the canvas level
     local area = WorldMapFrame.ScrollContainer or WorldMapFrame
-    local b = CreateFrame("Button", nil, WorldMapFrame, "UIPanelButtonTemplate")
+    local b = ns.Kit.Button(WorldMapFrame, "", 90, function(_, button)   -- the kit's pill
+        if button == "RightButton" then mod:ClearAnyPin() else mod:SetArrow(not mod:ArrowOn()) end
+    end)
     b:SetHeight(20)
     b:SetPoint("BOTTOM", area, "BOTTOM", 0, 8)
     b:SetFrameLevel(math.min(area:GetFrameLevel() + 1500, 9000))
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    b:SetScript("OnClick", function(_, button)
-        if button == "RightButton" then mod:ClearAnyPin() else mod:SetArrow(not mod:ArrowOn()) end
-    end)
-    b:SetScript("OnEnter", function(s)
+    b:HookScript("OnEnter", function(s)
         GameTooltip:SetOwner(s, "ANCHOR_BOTTOMRIGHT")
         GameTooltip:SetText("Quest guide arrow")
         GameTooltip:AddLine("ON: the guide points your arrow at each quest step.", .8, .8, .8, true)
@@ -1608,7 +1607,7 @@ function mod:EnsureMapButton()
         GameTooltip:AddLine("Right-click: clear whatever the arrow points at -- map pin, dungeon entrance, tracked quest (yours or the quest guide's).", .55, .8, 1, true)
         GameTooltip:Show()
     end)
-    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:HookScript("OnLeave", function() GameTooltip:Hide() end)
     self.mapBtn = b
     self:UpdateMapButton()
 end
@@ -2639,7 +2638,8 @@ end
 ----------------------------------------------------------------------
 function mod:EnsurePanel()
     if self.frame then return self.frame end
-    local f = CreateFrame("Frame", "VoidQuestGuidePanel", UIParent, "BackdropTemplate")
+    local K = ns.Kit   -- VoidKit.lua loads after the quest files: read it when the panel is first made
+    local f = CreateFrame("Frame", "VoidQuestGuidePanel", UIParent)
     f:SetSize(PW(), 90)
     local p = (VoidMapQuestDB and VoidMapQuestDB.guidePoint) or { "RIGHT", -24, 120 }
     -- { point, x, y, relPoint }: relPoint added 11-12 (it was taken to be the point; when the game
@@ -2665,7 +2665,7 @@ function mod:EnsurePanel()
                 VoidMapQuestDB.guidePoint = { a, x, y, r }
             end })
     end
-    VQ:CreateBackdrop(f, 0.9)
+    K.Popup(f)   -- the kit's floating box (no title bar: the campaign line is its top row); opacity = the Opacity setting
     -- Resize: drag the grip in the bottom-right corner (the player, 2026-11-05: "drag the
     -- box to make it bigger"). Width and height are saved (panelWidth / panelHeight; the
     -- height is the panel's fixed size, more room = more quest lines). Not in combat: the
@@ -2743,9 +2743,9 @@ function mod:EnsurePanel()
         b:SetHeight(14)
         b.text = b:CreateFontString(nil, "OVERLAY"); VQ:SetFont(b.text, 10, "OUTLINE")
         b.text:SetPoint("LEFT", 0, 0)
-        b.line = b:CreateTexture(nil, "OVERLAY"); b.line:SetHeight(1)
+        b.line = b:CreateTexture(nil, "OVERLAY"); b.line:SetTexture("Interface\\Buttons\\WHITE8X8")
         b.line:SetPoint("BOTTOMLEFT", 0, 0); b.line:SetPoint("BOTTOMRIGHT", 0, 0)
-        b.line:SetColorTexture(0.56, 0.84, 1, 0.9)
+        b.line:SetVertexColor(K.A[1], K.A[2], K.A[3], 0.9); K.Hairline(b.line, "h")
         b:SetScript("OnClick", function() mod:SetQuestTab(key) end)
         b:Hide()
         return b
@@ -2755,10 +2755,7 @@ function mod:EnsurePanel()
     f.obj = f:CreateFontString(nil, "OVERLAY"); VQ:SetFont(f.obj, 10); f.obj:SetPoint("TOPLEFT", f.step, "BOTTOMLEFT", 0, -4); f.obj:SetWidth(CW()); f.obj:SetJustifyH("LEFT"); f.obj:SetTextColor(0.7, 0.7, 0.7)
 
     -- Blizzard-tracker show/hide checkbox (far right) + gear + density + quest-line picker
-    f.trackerCheck = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
-    f.trackerCheck:SetSize(22, 22); f.trackerCheck:SetPoint("BOTTOMRIGHT", -18, 1)   -- bottom row, left of the resize grip
-    f.trackerCheck:SetChecked(VQ:Get("blizzTracker") ~= false)
-    f.trackerCheck:SetScript("OnClick", function(s)
+    f.trackerCheck = K.Check(f, "", function(s)
         if blizzTrackerNeeded() then
             -- Inside an instance the tracker defaults ON (M+ timer, delve/dungeon
             -- objectives live only there). Unchecking hides it for THIS instance only;
@@ -2774,6 +2771,9 @@ function mod:EnsurePanel()
         end
         mod:ApplyBlizzTracker()
     end)
+    f.trackerCheck:SetPoint("BOTTOMRIGHT", -21, 4)   -- bottom row, left of the resize grip (the kit's 16 px box where the 22 px one sat)
+    f.trackerCheck:SetHitRectInsets(0, 0, 0, 0)       -- no label: its click area stays off the grip
+    f.trackerCheck:SetChecked(VQ:Get("blizzTracker") ~= false)
     f.trackerCheck:SetScript("OnEnter", function(s)
         GameTooltip:SetOwner(s, "ANCHOR_LEFT")
         GameTooltip:SetText("Blizzard quest tracker")
@@ -2787,19 +2787,22 @@ function mod:EnsurePanel()
     end)
     f.trackerCheck:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-    f.cfgBtn = CreateFrame("Button", nil, f)
-    f.cfgBtn:SetSize(18, 18); f.cfgBtn:SetPoint("TOPRIGHT", f.trackerCheck, "TOPLEFT", -1, -2)
-    f.cfgBtn:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
-    f.cfgBtn:SetHighlightTexture("Interface\\Buttons\\UI-OptionsButton", "ADD")
-    f.cfgBtn:SetScript("OnClick", function() if VQ.Settings then VQ.Settings:Toggle() end end)
-    f.cfgBtn:SetScript("OnEnter", function(s) GameTooltip:SetOwner(s, "ANCHOR_LEFT"); GameTooltip:SetText("Quest guide settings"); GameTooltip:Show() end)
-    f.cfgBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    f.cfgBtn = K.IconButton(f, "Interface\\Buttons\\UI-OptionsButton", 18, function() if VQ.Settings then VQ.Settings:Toggle() end end,
+        { "Quest guide settings" })
+    f.cfgBtn:SetPoint("TOPRIGHT", f.trackerCheck, "TOPLEFT", -4, 1)
 
-    f.densityBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    f.densityBtn:SetSize(42, 18); f.densityBtn:SetPoint("TOPRIGHT", f.cfgBtn, "TOPLEFT", -3, 0)
-    f.densityBtn:SetText(DENSITY_SHORT[self:Density()])
-    f.densityBtn:SetScript("OnClick", function() mod:CycleDensity() end)
-    f.densityBtn:SetScript("OnEnter", function(s)
+    -- the footer's text buttons: the kit's pills; a tooltip on hover (hooked: the pill's own hover rim stays)
+    local function pill(label, w, onClick)
+        local b = K.Button(f, label, w, onClick)
+        b:SetHeight(18)
+        b:HookScript("OnEnter", function(s) if s.tipFn then s.tipFn(s) end end)
+        b:HookScript("OnLeave", function(s) if s.tipFn then GameTooltip:Hide() end end)
+        return b
+    end
+
+    f.densityBtn = pill(DENSITY_SHORT[self:Density()], 42, function() mod:CycleDensity() end)
+    f.densityBtn:SetPoint("TOPRIGHT", f.cfgBtn, "TOPLEFT", -3, 0)
+    f.densityBtn.tipFn = function(s)
         GameTooltip:SetOwner(s, "ANCHOR_LEFT")
         GameTooltip:AddLine("Quest density (click to cycle)")
         if ns.Quests then
@@ -2815,92 +2818,75 @@ function mod:EnsurePanel()
             GameTooltip:AddLine("Mid and Max also show a side quest on the way to your current step.", .7, .7, .7, true)
         end
         GameTooltip:Show()
-    end)
-    f.densityBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end
 
-    f.pickBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    f.pickBtn:SetSize(42, 18); f.pickBtn:SetPoint("TOPRIGHT", f.densityBtn, "TOPLEFT", -3, 0)
-    f.pickBtn:SetText("Lines")
-    f.pickBtn:SetScript("OnClick", function() mod:TogglePicker() end)
+    f.pickBtn = pill("Lines", 42, function() mod:TogglePicker() end)
+    f.pickBtn:SetPoint("TOPRIGHT", f.densityBtn, "TOPLEFT", -3, 0)
 
     -- "where do I level?" -- shows/hides the Leveling Coach strip (step-by-step to max level)
-    f.zoneBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    f.zoneBtn:SetSize(46, 18); f.zoneBtn:SetPoint("TOPRIGHT", f.pickBtn, "TOPLEFT", -3, 0)
-    f.zoneBtn:SetText("Level")
-    f.zoneBtn:SetScript("OnClick", function() if VQ.Coach then VQ.Coach:Toggle() end end)
-    f.zoneBtn:SetScript("OnEnter", function(s)
+    f.zoneBtn = pill("Level", 46, function() if VQ.Coach then VQ.Coach:Toggle() end end)
+    f.zoneBtn:SetPoint("TOPRIGHT", f.pickBtn, "TOPLEFT", -3, 0)
+    f.zoneBtn.tipFn = function(s)
         GameTooltip:SetOwner(s, "ANCHOR_LEFT")
         GameTooltip:AddLine("Leveling Coach")
         GameTooltip:AddLine("Shows or hides the coach strip at the top of this panel: the next thing to do to level fast -- pick an era, get there, quest the zone that fits you -- with a pin. 'All zones...' lists every zone storyline.", 1, 1, 1, true)
         GameTooltip:Show()
-    end)
-    f.zoneBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end
     -- WoW Forever: no Chromie / expansion coach there; the button opens the zone's full
     -- quest list instead (ForeverZone.lua)
     if ns.Quests and VQ.Forever then
-        f.zoneBtn:SetText("Zone")
+        f.zoneBtn:SetLabel("Zone")
         f.zoneBtn:SetScript("OnClick", function() VQ.Forever:Toggle() end)
-        f.zoneBtn:SetScript("OnEnter", function(s)
+        f.zoneBtn.tipFn = function(s)
             GameTooltip:SetOwner(s, "ANCHOR_LEFT")
             GameTooltip:AddLine("Zone quests")
             GameTooltip:AddLine("Every quest in this zone you can do: done, in your log, or still open. Click one to pin where it starts (when known). Known starts also show as a \"!\" on your world map.", 1, 1, 1, true)
             GameTooltip:Show()
-        end)
+        end
         -- the Quest Book (QuestBook.lua): every zone, done / can do, search by reward item
-        f.bookBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        f.bookBtn:SetSize(46, 18); f.bookBtn:SetPoint("TOPRIGHT", f.zoneBtn, "TOPLEFT", -3, 0)
-        f.bookBtn:SetText("Book")
-        f.bookBtn:SetScript("OnClick", function() if VQ.Book then VQ.Book:Toggle() end end)
-        f.bookBtn:SetScript("OnEnter", function(s)
+        f.bookBtn = pill("Book", 46, function() if VQ.Book then VQ.Book:Toggle() end end)
+        f.bookBtn:SetPoint("TOPRIGHT", f.zoneBtn, "TOPLEFT", -3, 0)
+        f.bookBtn.tipFn = function(s)
             GameTooltip:SetOwner(s, "ANCHOR_LEFT")
             GameTooltip:AddLine("Quest Book")
             GameTooltip:AddLine("Every quest in every zone: what you've done, what you can do now, what comes later. Search by quest, zone or reward item.", 1, 1, 1, true)
             GameTooltip:Show()
-        end)
-        f.bookBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        end
         -- the route planner (RoutePlan.lua): the best order for the quests you have
-        f.routeBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        f.routeBtn:SetSize(46, 18); f.routeBtn:SetPoint("TOPRIGHT", f.bookBtn, "TOPLEFT", -3, 0)
-        f.routeBtn:SetText("Route")
-        f.routeBtn:SetScript("OnClick", function() if VQ.Route then VQ.Route:Toggle() end end)
-        f.routeBtn:SetScript("OnEnter", function(s)
+        f.routeBtn = pill("Route", 46, function() if VQ.Route then VQ.Route:Toggle() end end)
+        f.routeBtn:SetPoint("TOPRIGHT", f.bookBtn, "TOPLEFT", -3, 0)
+        f.routeBtn.tipFn = function(s)
             GameTooltip:SetOwner(s, "ANCHOR_LEFT")
             GameTooltip:AddLine("Route plan")
             GameTooltip:AddLine("The best order for the quests you have: where to go, what to do, what to turn in, with the time and XP per hour.", 1, 1, 1, true)
             GameTooltip:Show()
-        end)
-        f.routeBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        end
         -- Fast level (FastLevel.lua): the 1-60 path in the box; lit while it's on
         if VQ.FastLevel then
-            f.fastBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-            f.fastBtn:SetSize(40, 16); f.fastBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, -6)   -- the title line's free right end: the footer row is full (it hung off the panel there)
+            f.fastBtn = pill("Fast", 40)
+            f.fastBtn:SetHeight(16); f.fastBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, -6)   -- the title line's free right end: the footer row is full (it hung off the panel there)
             f.fastBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-            f.fastBtn:SetNormalFontObject(GameFontNormalSmall); f.fastBtn:SetHighlightFontObject(GameFontHighlightSmall)
             f.fastBtn:SetFrameLevel(f:GetFrameLevel() + 20)   -- above the panel's own frames: nothing may take its click
-            local function paint()   -- green while on (a colour code: the header fit swaps font objects)
-                f.fastBtn:SetText(VQ.FastLevel:On() and "|cff55ff55Fast|r" or "Fast")
+            local function paint()   -- green while on (a colour code)
+                f.fastBtn:SetLabel(VQ.FastLevel:On() and "|cff55ff55Fast|r" or "Fast")
             end
             paint()
             f.fastBtn:SetScript("OnClick", function(s, button)
                 if button == "RightButton" then VQ.FastLevel:Menu(s) return end
                 VQ.FastLevel:Set(not VQ.FastLevel:On()); paint()
             end)
-            f.fastBtn:SetScript("OnEnter", function(s) VQ.FastLevel:Tooltip(s) end)
-            f.fastBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+            f.fastBtn.tipFn = function(s) VQ.FastLevel:Tooltip(s) end
         end
     elseif ns.RetailQuests and VQ.Book then
         -- retail (12-31): the Quest Book there too (Blizzard's retail quest data, every zone, search by reward)
-        f.bookBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        f.bookBtn:SetSize(46, 18); f.bookBtn:SetPoint("TOPRIGHT", f.zoneBtn, "TOPLEFT", -3, 0)
-        f.bookBtn:SetText("Book")
-        f.bookBtn:SetScript("OnClick", function() VQ.Book:Toggle() end)
-        f.bookBtn:SetScript("OnEnter", function(s)
+        f.bookBtn = pill("Book", 46, function() VQ.Book:Toggle() end)
+        f.bookBtn:SetPoint("TOPRIGHT", f.zoneBtn, "TOPLEFT", -3, 0)
+        f.bookBtn.tipFn = function(s)
             GameTooltip:SetOwner(s, "ANCHOR_LEFT")
             GameTooltip:AddLine("Quest Book")
             GameTooltip:AddLine("Every quest in every zone: what you've done, what you can do now, what comes later. Search by quest, zone or reward item.", 1, 1, 1, true)
             GameTooltip:Show()
-        end)
-        f.bookBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        end
     end
 
     -- (2026-11-10: no Share button any more; each quest line has a small "S" in a group, see
@@ -3088,9 +3074,8 @@ function mod:ApplyPanelStyle()
     local f = self.frame
     if not f then return end
     f:SetScale(VQ:Get("panelScale") or 1.0)
-    if VQ.palette and VQ.palette.bg then
-        f:SetBackdropColor(VQ.palette.bg[1], VQ.palette.bg[2], VQ.palette.bg[3], VQ:Get("panelOpacity") or 0.9)
-    end
+    local K = ns.Kit
+    if K then K.Recolor(f, { K.BG[1], K.BG[2], K.BG[3], VQ:Get("panelOpacity") or 0.9 }) end   -- the kit's navy, your opacity
     if f.obj then f.obj:SetShown(VQ:Get("showObjective") ~= false) end
 end
 
@@ -3194,7 +3179,7 @@ local function MakeProgressBar(parent, w)
     b:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
     b:SetStatusBarColor(1, 0.78, 0.18)
     b:SetMinMaxValues(0, 100)
-    b.bg = b:CreateTexture(nil, "BACKGROUND"); b.bg:SetAllPoints(); b.bg:SetColorTexture(0, 0, 0, 0.55)
+    ns.Kit.Box(b, ns.Kit.FIELD, ns.Kit.EDGE, 3)   -- the kit's bar track under the fill
     b.text = b:CreateFontString(nil, "OVERLAY"); VQ:SetFont(b.text, 8, "OUTLINE")
     b.text:SetPoint("CENTER")
     b:Hide()
@@ -3725,14 +3710,16 @@ local function ShareTip(s)
     end
     GameTooltip:Show()
 end
+-- the line badges' data colours (share = green, LFG = orange, your group = blue, VoidMap players here = grey), drawn as
+-- the kit's small rounded boxes
+local BADGE_SHARE, BADGE_LFG, BADGE_PARTY, BADGE_HERE = { 0.1, 0.5, 0.2, 1 }, { 0.78, 0.42, 0.05, 1 }, { 0.05, 0.32, 0.85, 1 }, { 0.32, 0.32, 0.36, 1 }
 local function ShareS(holder)
     local b = holder.shareS
     if b then return b end
     b = CreateFrame("Button", nil, holder)
     b:SetSize(11, 11)
     b:SetFrameLevel(holder:GetFrameLevel() + 2)   -- over the line, so the click is the S's
-    local bg = b:CreateTexture(nil, "ARTWORK")
-    bg:SetAllPoints(); bg:SetColorTexture(0.1, 0.5, 0.2, 1)
+    ns.Kit.Box(b, BADGE_SHARE, BADGE_SHARE, 3)
     local hl = b:CreateTexture(nil, "HIGHLIGHT")
     hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.25)
     b.text = b:CreateFontString(nil, "OVERLAY"); VQ:SetFont(b.text, 9, "")
@@ -3751,8 +3738,7 @@ local function LfgBadge(holder)
     b = CreateFrame("Button", nil, holder)
     b:SetSize(22, 11)
     b:SetFrameLevel(holder:GetFrameLevel() + 2)   -- over the line, so the click is the badge's
-    local bg = b:CreateTexture(nil, "ARTWORK")
-    bg:SetAllPoints(); bg:SetColorTexture(0.78, 0.42, 0.05, 1)
+    ns.Kit.Box(b, BADGE_LFG, BADGE_LFG, 3)
     local hl = b:CreateTexture(nil, "HIGHLIGHT")
     hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.25)
     b.text = b:CreateFontString(nil, "OVERLAY"); VQ:SetFont(b.text, 9, "")
@@ -3779,11 +3765,11 @@ end
 local function SetLineParty(holder, fs, n, shareQid)
     local w = 0   -- how wide the badges are, gaps included (the step line makes room for them)
     if not holder.partyBg then
-        local bg = holder:CreateTexture(nil, "ARTWORK")
-        bg:SetColorTexture(0.05, 0.32, 0.85, 1)
+        local bg = CreateFrame("Frame", nil, holder)   -- a small kit box; its number sits on it
         bg:SetHeight(11)
+        ns.Kit.Box(bg, BADGE_PARTY, BADGE_PARTY, 3)
         holder.partyBg = bg
-        holder.party = holder:CreateFontString(nil, "OVERLAY"); VQ:SetFont(holder.party, 9, "")
+        holder.party = bg:CreateFontString(nil, "OVERLAY"); VQ:SetFont(holder.party, 9, "")
         holder.party:SetPoint("CENTER", bg, "CENTER", 0, 0)
         holder.party:SetTextColor(1, 1, 1)
     end
@@ -3834,11 +3820,11 @@ local function SetLineParty(holder, fs, n, shareQid)
     local here = shareQid and VQ.GroupUp and VQ.GroupUp:Here(shareQid) or 0
     if here > 0 then
         if not holder.hereBg then
-            local hb = holder:CreateTexture(nil, "ARTWORK")
-            hb:SetColorTexture(0.32, 0.32, 0.36, 1)
+            local hb = CreateFrame("Frame", nil, holder)   -- a small kit box; its number sits on it
             hb:SetHeight(11)
+            ns.Kit.Box(hb, BADGE_HERE, BADGE_HERE, 3)
             holder.hereBg = hb
-            holder.here = holder:CreateFontString(nil, "OVERLAY"); VQ:SetFont(holder.here, 9, "")
+            holder.here = hb:CreateFontString(nil, "OVERLAY"); VQ:SetFont(holder.here, 9, "")
             holder.here:SetPoint("CENTER", hb, "CENTER", 0, 0)
             holder.here:SetTextColor(1, 1, 1)
         end
@@ -4490,13 +4476,13 @@ function mod:RenderPopups(f)
     for i, pu in ipairs(pops) do
         local row = f.popupRows[i]
         if not row then
-            row = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-            row:SetSize(CW(), 17)
+            row = ns.Kit.Button(f, "", CW())   -- the kit's pill
+            row:SetHeight(17)
             f.popupRows[i] = row
         end
         row:ClearAllPoints(); row:SetPoint("TOPLEFT", 12, -27 - (i - 1) * ROW); row:SetPoint("RIGHT", f, "RIGHT", -4, 0)   -- follows the right edge live while resizing
         local isComplete = (pu.kind == "COMPLETE")
-        row:SetText((isComplete and "|cff55ff55Turn in:|r " or "|cffffd200New quest:|r ") .. truncTo(pu.title, 30))
+        row:SetLabel((isComplete and "|cff55ff55Turn in:|r " or "|cffffd200New quest:|r ") .. truncTo(pu.title, 30))
         local qid, complete = pu.qid, isComplete
         row:SetScript("OnClick", function()
             if complete then
@@ -4590,13 +4576,11 @@ function mod:FitHeader(f)
         local mins, minSum = {}, 0
         for i, e in ipairs(btns) do
             local b = e[1]
-            if b._vqSmall ~= small then
-                b:SetNormalFontObject(small and GameFontNormalSmall or GameFontNormal)
-                b:SetHighlightFontObject(small and GameFontHighlightSmall or GameFontHighlight)
-                b:SetDisabledFontObject(small and GameFontDisableSmall or GameFontDisable)
+            if b._vqSmall ~= small then   -- the kit's pill keeps its words in b.text
+                b.text:SetFontObject(small and GameFontHighlightSmall or GameFontHighlight)
                 b._vqSmall = small
             end
-            local fs = b:GetFontString()
+            local fs = b.text
             mins[i] = math.ceil(fs and fs:GetStringWidth() or 20) + 8
             minSum = minSum + mins[i]
         end
@@ -4696,7 +4680,7 @@ function mod:Refresh()
     end
     self:ApplyBlizzTracker()   -- keep the Blizzard tracker in its chosen show/hide state
     -- the Fast button always shows the real state (built before the saved settings load, it showed "off" while on)
-    if f.fastBtn and VQ.FastLevel then f.fastBtn:SetText(VQ.FastLevel:On() and "|cff55ff55Fast|r" or "Fast") end
+    if f.fastBtn and VQ.FastLevel then f.fastBtn:SetLabel(VQ.FastLevel:On() and "|cff55ff55Fast|r" or "Fast") end
     if VoidMapQuestDB and VoidMapQuestDB.guideHidden then self:ClearOurWaypoint(); PanelShown(f, false); return end
     local popH = self:RenderPopups(f)   -- auto-quest offer/turn-in alerts, above everything
     -- Leveling Coach strip (below max level): the next thing to do, then the usual content
@@ -4710,7 +4694,7 @@ function mod:Refresh()
         f.chapter:SetText("No campaign or quests on this character")
         f.step:SetText("|cffffd200Click the gear (top-right) or 'Lines'|r")
         f.obj:SetText("|cff888888then Select campaign -- or pick up a quest.|r")
-        if f.densityBtn then f.densityBtn:SetText(DENSITY_SHORT[self:Density()]) end
+        if f.densityBtn then f.densityBtn:SetLabel(DENSITY_SHORT[self:Density()]) end
         if not (self._wp and self._wp.coach) then self:ClearOurWaypoint() end   -- a coach pin stays
         if VQ.Ring then VQ.Ring:Set(nil) end
         self._lastStep = nil
@@ -4720,7 +4704,7 @@ function mod:Refresh()
     end
     if r.questOnly then
         -- No campaign -> list ALL current quests (mirrors the Blizzard tracker).
-        f.densityBtn:SetText(DENSITY_SHORT[r.density])
+        f.densityBtn:SetLabel(DENSITY_SHORT[r.density])
         -- a pin the coach button set stays (this ran on the refresh right after setting it)
         if not (self._wp and self._wp.coach) then self:ClearOurWaypoint() end
         if VQ.Ring then VQ.Ring:Set(nil) end
@@ -4737,7 +4721,7 @@ function mod:Refresh()
     -- WoW Forever's zone guide: Zones | Dungeons tabs instead of the chapter line
     -- (an arrow-off warning keeps the chapter line, so it can't go unseen)
     self:ShowTabs(f, (g.zoneGuide and VQ.Forever and VQ.Forever:Active() and self:ArrowOn()) and true or false, popH)
-    f.densityBtn:SetText(DENSITY_SHORT[r.density])
+    f.densityBtn:SetLabel(DENSITY_SHORT[r.density])
 
     local step = r.primary
     self._stepQid = step and step.qid   -- the quest-item button follows the guided step
@@ -5048,30 +5032,27 @@ end
 ----------------------------------------------------------------------
 function mod:EnsurePicker()
     if self.picker then return self.picker end
-    local p = CreateFrame("Frame", "VoidQuestPickerFrame", UIParent, "BackdropTemplate")
-    p:SetSize(320, 480)
+    local K = ns.Kit   -- VoidKit.lua loads after the quest files: read it when the window is first made
+    local p = CreateFrame("Frame", "VoidQuestPickerFrame", UIParent)
+    p:SetSize(320, 488)
     p:SetPoint("CENTER", UIParent, "CENTER", -180, 0)   -- offset so it doesn't stack on Settings
     p:SetFrameStrata("DIALOG"); p:SetToplevel(true)
     p:SetMovable(true); p:EnableMouse(true); p:RegisterForDrag("LeftButton")
     p:SetScript("OnDragStart", p.StartMoving); p:SetScript("OnDragStop", p.StopMovingOrSizing)
     ns.Move(p, { db = function() return VoidMapQuestDB end, key = "guideFocus" })   -- drag + kept after a restart (VoidMove.lua)
-    VQ:CreateBackdrop(p, 0.95)
-    p.title = p:CreateFontString(nil, "OVERLAY"); VQ:SetFont(p.title, 13, "OUTLINE")
-    p.title:SetPoint("TOP", 0, -8); p.title:SetText("Guide Focus \226\128\148 campaign + lines")
-    local close = CreateFrame("Button", nil, p, "UIPanelCloseButton"); close:SetPoint("TOPRIGHT", 2, 2)
+    K.Window(p, { title = K.ICE .. "Guide Focus \226\128\148 campaign + lines|r" })   -- the kit's window: title bar + close
     -- Campaign focus: lock to ONE campaign (or Auto). Buttons built in RefreshPicker.
     p.campLabel = p:CreateFontString(nil, "OVERLAY"); VQ:SetFont(p.campLabel, 10, "OUTLINE")
-    p.campLabel:SetPoint("TOPLEFT", 12, -28); p.campLabel:SetText("|cff8fd6ffCampaign:|r")
-    p.campHolder = CreateFrame("Frame", nil, p); p.campHolder:SetPoint("TOPLEFT", 12, -42); p.campHolder:SetSize(296, 44)
+    p.campLabel:SetPoint("TOPLEFT", 12, -36); p.campLabel:SetText(K.ICE .. "Campaign:|r")
+    p.campHolder = CreateFrame("Frame", nil, p); p.campHolder:SetPoint("TOPLEFT", 12, -50); p.campHolder:SetSize(296, 44)
     p.campBtns = {}
     -- density hint + quest-line checkboxes
     p.dtext = p:CreateFontString(nil, "OVERLAY"); VQ:SetFont(p.dtext, 10)
-    p.dtext:SetPoint("TOPLEFT", 12, -90); p.dtext:SetWidth(296); p.dtext:SetJustifyH("LEFT"); p.dtext:SetTextColor(.8, .8, .8)
-    p.reset = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
-    p.reset:SetSize(96, 18); p.reset:SetPoint("BOTTOM", 0, 10); p.reset:SetText("Reset picks")
-    p.reset:SetScript("OnClick", function() VoidMapQuestDB.pick = {}; mod:RefreshPicker(); mod:Refresh() end)
+    p.dtext:SetPoint("TOPLEFT", 12, -98); p.dtext:SetWidth(296); p.dtext:SetJustifyH("LEFT"); p.dtext:SetTextColor(.8, .8, .8)
+    p.reset = K.Button(p, "Reset picks", 96, function() VoidMapQuestDB.pick = {}; mod:RefreshPicker(); mod:Refresh() end)
+    p.reset:SetHeight(18); p.reset:SetPoint("BOTTOM", 0, 10)
     p.container = CreateFrame("Frame", nil, p)
-    p.container:SetPoint("TOPLEFT", 14, -120); p.container:SetPoint("BOTTOMRIGHT", -14, 34)
+    p.container:SetPoint("TOPLEFT", 14, -128); p.container:SetPoint("BOTTOMRIGHT", -14, 34)
     p.rows = {}
     p:Hide()   -- created hidden so the FIRST toggle-click shows it (CreateFrame shows by default)
     self.picker = p
@@ -5088,20 +5069,18 @@ function mod:RefreshPicker()
         local camps = self:SelectableCampaigns()
         lockedName = (camps[locked] and camps[locked].name) or ("Campaign " .. locked)
     end
-    p.campLabel:SetText(("|cff8fd6ffCampaign:|r |cff55ff55%s|r"):format(lockedName))
+    p.campLabel:SetText((ns.Kit.ICE .. "Campaign:|r |cff55ff55%s|r"):format(lockedName))
     local sb = p.campBtns[1]
     if not sb then
-        sb = CreateFrame("Button", nil, p.campHolder, "UIPanelButtonTemplate")
-        sb:SetSize(180, 20); sb:SetPoint("TOPLEFT", 0, 0); sb:SetText("Select campaign...")
-        sb:SetScript("OnClick", function() mod:ToggleCampaignSelect() end)
+        sb = ns.Kit.Button(p.campHolder, "Select campaign...", 180, function() mod:ToggleCampaignSelect() end)
+        sb:SetHeight(20); sb:SetPoint("TOPLEFT", 0, 0)
         p.campBtns[1] = sb
     end
     sb:Show()
     local zb = p.campBtns[2]
     if not zb then
-        zb = CreateFrame("Button", nil, p.campHolder, "UIPanelButtonTemplate")
-        zb:SetSize(110, 20); zb:SetPoint("LEFT", sb, "RIGHT", 6, 0); zb:SetText("Zone guides...")
-        zb:SetScript("OnClick", function() if VQ.Zones then VQ.Zones:ToggleWindow() end end)
+        zb = ns.Kit.Button(p.campHolder, "Zone guides...", 110, function() if VQ.Zones then VQ.Zones:ToggleWindow() end end)
+        zb:SetHeight(20); zb:SetPoint("LEFT", sb, "RIGHT", 6, 0)
         p.campBtns[2] = zb
     end
     zb:Show()
@@ -5123,15 +5102,15 @@ function mod:RefreshPicker()
     for i, q in ipairs(list) do
         local row = p.rows[i]
         if not row then
-            row = CreateFrame("CheckButton", nil, p.container, "UICheckButtonTemplate")
-            row:SetSize(20, 20); row:SetPoint("TOPLEFT", 0, -(i - 1) * 20)
-            row.label = row:CreateFontString(nil, "OVERLAY"); VQ:SetFont(row.label, 10)
-            row.label:SetPoint("LEFT", row, "RIGHT", 2, 0); row.label:SetWidth(258); row.label:SetJustifyH("LEFT")
-            row:SetScript("OnClick", function(s)
+            row = ns.Kit.Check(p.container, "", function(s, v)   -- the kit's tick box; its label is row.label
                 VoidMapQuestDB.pick = VoidMapQuestDB.pick or {}
-                VoidMapQuestDB.pick[s.qlID] = s:GetChecked() and true or false
+                VoidMapQuestDB.pick[s.qlID] = v and true or false
                 mod:Refresh()
             end)
+            row:SetPoint("TOPLEFT", 2, -(i - 1) * 20 - 2)
+            VQ:SetFont(row.label, 10)
+            row.label:SetWidth(258); row.label:SetJustifyH("LEFT")
+            row:SetHitRectInsets(0, -264, 0, 0)   -- the whole line clicks it
             p.rows[i] = row
         end
         row.qlID = q.questLineID
@@ -5154,28 +5133,22 @@ end
 ----------------------------------------------------------------------
 function mod:EnsureCampaignSelect()
     if self.campSel then return self.campSel end
-    local p = CreateFrame("Frame", "VoidQuestCampaignSelect", UIParent, "BackdropTemplate")
-    p:SetSize(320, 470); p:SetPoint("CENTER", UIParent, "CENTER", 200, 0); p:SetClampedToScreen(true)
+    local K = ns.Kit   -- VoidKit.lua loads after the quest files: read it when the window is first made
+    local p = CreateFrame("Frame", "VoidQuestCampaignSelect", UIParent)
+    p:SetSize(320, 478); p:SetPoint("CENTER", UIParent, "CENTER", 200, 0); p:SetClampedToScreen(true)
     p:SetFrameStrata("FULLSCREEN_DIALOG"); p:SetToplevel(true)   -- above Settings, offset to the right
     p:SetMovable(true); p:EnableMouse(true); p:RegisterForDrag("LeftButton")
     p:SetScript("OnDragStart", p.StartMoving); p:SetScript("OnDragStop", p.StopMovingOrSizing)
     ns.Move(p, { db = function() return VoidMapQuestDB end, key = "campaignSelect" })   -- drag + kept after a restart (VoidMove.lua)
-    VQ:CreateBackdrop(p, 0.96)
-    p.title = p:CreateFontString(nil, "OVERLAY"); VQ:SetFont(p.title, 13, "OUTLINE")
-    p.title:SetPoint("TOP", 0, -8); p.title:SetText("Select Campaign to follow")
+    K.Window(p, { title = K.ICE .. "Select Campaign to follow|r" })   -- the kit's window: title bar + close
     p.sub = p:CreateFontString(nil, "OVERLAY"); VQ:SetFont(p.sub, 10)
-    p.sub:SetPoint("TOPLEFT", 12, -26); p.sub:SetWidth(296); p.sub:SetJustifyH("LEFT"); p.sub:SetTextColor(.8, .8, .8)
-    local close = CreateFrame("Button", nil, p, "UIPanelCloseButton"); close:SetPoint("TOPRIGHT", 2, 2)
+    p.sub:SetPoint("TOPLEFT", 12, -34); p.sub:SetWidth(296); p.sub:SetJustifyH("LEFT"); p.sub:SetTextColor(.8, .8, .8)
     -- Show-all toggle: probe EVERY campaign the game knows (else just the available few).
-    p.showAll = CreateFrame("CheckButton", nil, p, "UICheckButtonTemplate")
-    p.showAll:SetSize(20, 20); p.showAll:SetPoint("TOPLEFT", 12, -40)
-    p.showAll.text = p.showAll:CreateFontString(nil, "OVERLAY"); VQ:SetFont(p.showAll.text, 10)
-    p.showAll.text:SetPoint("LEFT", p.showAll, "RIGHT", 2, 0)
-    p.showAll.text:SetText("Show all (incl. done / other expansions)")
-    p.showAll:SetScript("OnClick", function(s)
-        VoidMapQuestDB.campShowAll = s:GetChecked() and true or false
+    p.showAll = K.Check(p, "Show all (incl. done / other expansions)", function(_, v)
+        VoidMapQuestDB.campShowAll = v and true or false
         p.scrollOffset = 0; mod:RefreshCampaignSelect()
     end)
+    p.showAll:SetPoint("TOPLEFT", 14, -50)
     p.scrollOffset = 0
     p:EnableMouseWheel(true)
     p:SetScript("OnMouseWheel", function(_, delta)
@@ -5239,18 +5212,18 @@ function mod:RefreshCampaignSelect()
     for i = 1, VISIBLE do
         local row = p.rows[i]
         if not row then
-            row = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
-            row:SetSize(296, 20); row:SetPoint("TOPLEFT", 12, -64 - (i - 1) * 21)
+            row = ns.Kit.Button(p, "", 296)   -- the kit's pill
+            row:SetHeight(20); row:SetPoint("TOPLEFT", 12, -72 - (i - 1) * 21)
             p.rows[i] = row
         end
         local e = entries[i + off]
         if e then
             if e.header then
                 row:SetEnabled(false); row:SetScript("OnClick", nil)
-                row:SetText("|cff8fd6ff" .. e.text .. "|r")
+                row:SetLabel(ns.Kit.ICE .. e.text .. "|r")
             else
                 row:SetEnabled(true)
-                row:SetText(((e.id == locked) and "|cff55ff55> |r" or "") .. e.text)
+                row:SetLabel(((e.id == locked) and "|cff55ff55> |r" or "") .. e.text)
                 local id = e.id
                 row:SetScript("OnClick", function() mod:LockCampaign(id); mod:RefreshCampaignSelect() end)
             end
@@ -5294,18 +5267,16 @@ end
 
 function mod:EnsureQuestLog()
     if self.qlog then return self.qlog end
-    local p = CreateFrame("Frame", "VoidQuestMyQuests", UIParent, "BackdropTemplate")
-    p:SetSize(340, 480); p:SetPoint("CENTER", UIParent, "CENTER", -200, 0); p:SetClampedToScreen(true)
+    local K = ns.Kit   -- VoidKit.lua loads after the quest files: read it when the window is first made
+    local p = CreateFrame("Frame", "VoidQuestMyQuests", UIParent)
+    p:SetSize(340, 488); p:SetPoint("CENTER", UIParent, "CENTER", -200, 0); p:SetClampedToScreen(true)
     p:SetFrameStrata("FULLSCREEN_DIALOG"); p:SetToplevel(true)
     p:SetMovable(true); p:EnableMouse(true); p:RegisterForDrag("LeftButton")
     p:SetScript("OnDragStart", p.StartMoving); p:SetScript("OnDragStop", p.StopMovingOrSizing)
     ns.Move(p, { db = function() return VoidMapQuestDB end, key = "myQuests" })   -- drag + kept after a restart (VoidMove.lua)
-    VQ:CreateBackdrop(p, 0.96)
-    p.title = p:CreateFontString(nil, "OVERLAY"); VQ:SetFont(p.title, 13, "OUTLINE")
-    p.title:SetPoint("TOP", 0, -8); p.title:SetText("My Quests \226\128\148 click to track + waypoint")
+    K.Window(p, { title = K.ICE .. "My Quests \226\128\148 click to track + waypoint|r" })   -- the kit's window: title bar + close
     p.sub = p:CreateFontString(nil, "OVERLAY"); VQ:SetFont(p.sub, 10)
-    p.sub:SetPoint("TOPLEFT", 12, -26); p.sub:SetWidth(316); p.sub:SetJustifyH("LEFT"); p.sub:SetTextColor(.8, .8, .8)
-    local close = CreateFrame("Button", nil, p, "UIPanelCloseButton"); close:SetPoint("TOPRIGHT", 2, 2)
+    p.sub:SetPoint("TOPLEFT", 12, -34); p.sub:SetWidth(316); p.sub:SetJustifyH("LEFT"); p.sub:SetTextColor(.8, .8, .8)
     p.scrollOffset = 0
     p:EnableMouseWheel(true)
     p:SetScript("OnMouseWheel", function(_, d) p.scrollOffset = (p.scrollOffset or 0) - d; mod:RefreshQuestLog() end)
@@ -5334,21 +5305,21 @@ function mod:RefreshQuestLog()
     for i = 1, VISIBLE do
         local row = p.rows[i]
         if not row then
-            row = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
-            row:SetSize(316, 20); row:SetPoint("TOPLEFT", 12, -44 - (i - 1) * 20)
+            row = ns.Kit.Button(p, "", 316)   -- the kit's pill
+            row:SetHeight(20); row:SetPoint("TOPLEFT", 12, -52 - (i - 1) * 20)
             p.rows[i] = row
         end
         local e = entries[i + off]
         if e then
             if e.header then
                 row:SetEnabled(false); row:SetScript("OnClick", nil)
-                row:SetText("|cff8fd6ff" .. e.text .. "|r")
+                row:SetLabel(ns.Kit.ICE .. e.text .. "|r")
             else
                 row:SetEnabled(true)
                 local q = e.q
                 local mark = (q.qid == tracked) and "|cff55ff55> |r" or ""
                 local body = (q.complete and "|cff55ff55" or "|cffffffff") .. trunc(q.title) .. "|r"
-                row:SetText(mark .. body .. (q.complete and " |cff55ff55(ready)|r" or ""))
+                row:SetLabel(mark .. body .. (q.complete and " |cff55ff55(ready)|r" or ""))
                 local qid = q.qid
                 row:SetScript("OnClick", function()
                     mod:ToggleTrack(qid)

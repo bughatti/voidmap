@@ -28,7 +28,7 @@ VQ.Book = B
 local ACC = { 0.56, 0.84, 1 }
 local W, H = 860, 560
 local CAT_W, CAT_ROW, CAT_ROWS = 200, 18, 26
-local ROW_H, ROWS = 28, 15
+local ROW_H = 28
 local MAX_ICONS = 6
 local KALIMDOR, EASTERN = 1414, 1415
 local RETAIL = (select(4, GetBuildInfo()) or 0) >= 100000
@@ -719,30 +719,10 @@ end
 ----------------------------------------------------------------------
 -- Window
 ----------------------------------------------------------------------
-local function VoidPX()
-    local s = UIParent and UIParent:GetEffectiveScale()
-    if s and s > 0 and PixelUtil and PixelUtil.GetPixelToUIUnitFactor then return PixelUtil.GetPixelToUIUnitFactor() / s end
-    return 1
-end
+-- the kit's progress bar (K.Bar: a rounded field, an icy fill, "done / total" in the middle)
+local function Bar(parent, w, h) return ns.Kit.Bar(parent, w, h) end
 
-local function Bar(parent, w, h)
-    local bar = CreateFrame("StatusBar", nil, parent, "BackdropTemplate")
-    bar:SetSize(w, h)
-    bar:SetStatusBarTexture(VQ.texture or "Interface\\Buttons\\WHITE8X8")
-    bar:SetStatusBarColor(ACC[1], ACC[2], ACC[3], 0.8)
-    bar:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = VoidPX() })
-    bar:SetBackdropColor(0.1, 0.1, 0.13, 0.9)
-    bar:SetBackdropBorderColor(ACC[1], ACC[2], ACC[3], 0.35)
-    bar.text = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    bar.text:SetPoint("CENTER")
-    return bar
-end
-
-local function SetBar(bar, done, total)
-    bar:SetMinMaxValues(0, math.max(1, total))
-    bar:SetValue(done)
-    bar.text:SetText(("%d / %d"):format(done, total))
-end
+local function SetBar(bar, done, total) bar:Fill(done, total) end
 
 local STATUS_ICON = {
     done = "Interface\\RaidFrame\\ReadyCheck-Ready",
@@ -758,10 +738,7 @@ local function ItemLinkOf(id)
     return link
 end
 
-local function MakeRow(parent, i)
-    local row = CreateFrame("Button", nil, parent)
-    row:SetSize(W - CAT_W - 52, ROW_H)
-    row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_H)
+local function MakeRow(row)   -- the kit's list makes the row (a Button, placed and sized by the list); this dresses it
     row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
     row.icon = row:CreateTexture(nil, "ARTWORK")
     row.icon:SetSize(18, 18); row.icon:SetPoint("LEFT", 4, 0)
@@ -822,7 +799,6 @@ local function MakeRow(parent, i)
         end
     end)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    return row
 end
 
 local BAG_KIND = function(f) return (FZ().BAG_KIND and FZ().BAG_KIND[f]) or "special bag" end
@@ -935,9 +911,10 @@ local function Render()
         c.all, c[st] = c.all + 1, (c[st] or 0) + 1
     end
     for key, btn in pairs(win.filters) do
-        btn:SetText(("%s (%d)"):format(btn.label, c[key] or 0))
+        btn:SetLabel(("%s (%d)"):format(btn.label, c[key] or 0))
         btn:SetEnabled(B.filter ~= key)
     end
+    win.filterSeg:Select(B.filter)   -- the picked filter lit (the kit's segments)
     local shown = {}
     for _, e in ipairs(list) do
         if B.filter == "all" or e.status == B.filter then shown[#shown + 1] = e end
@@ -1017,50 +994,19 @@ local function Render()
     local top = (isSummary and not B.query) and -150 or -64
     win.list:ClearAllPoints()
     win.list:SetPoint("TOPLEFT", win, "TOPLEFT", CAT_W + 20, top - 20)
-    win.list:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -30, 12)
+    win.list:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -21, 12)   -- rows stop 9 px short of it (the kit list's thumb)
     win.listTitle:ClearAllPoints()
     win.listTitle:SetPoint("BOTTOMLEFT", win.list, "TOPLEFT", 2, 4)
-    local rows = math.floor((win.list:GetHeight() > 0 and win.list:GetHeight() or (H + top - 32)) / ROW_H)
-    rows = math.max(1, math.min(ROWS, rows))
 
-    FauxScrollFrame_Update(win.scroll, #shown, rows, ROW_H)
-    local off = FauxScrollFrame_GetOffset(win.scroll)
-    for i = 1, ROWS do
-        local row = win.rows[i]
-        local e = i <= rows and shown[off + i]
-        if e then FillRow(row, e) else row:Hide(); row.e = nil end
-    end
-
-    -- categories
-    FauxScrollFrame_Update(win.catScroll, #cats, CAT_ROWS, CAT_ROW)
-    local coff = FauxScrollFrame_GetOffset(win.catScroll)
-    for i, b in ipairs(win.cats) do
-        local c2 = cats[coff + i]
-        b.cat = c2
-        if c2 then
-            if c2.header then
-                b.text:SetText("|cffffd200" .. c2.header .. "|r"); b.count:SetText(""); b.bar:Hide()
-            else
-                local sel = (not B.query) and B.cat == c2.key
-                b.text:SetText((sel and "|cff8fd6ff" or "|cffffffff") .. "  " .. c2.label .. "|r")
-                if c2.list then
-                    local cc = Counts(c2.list)
-                    b.count:SetText(("%d/%d"):format(cc.done, cc.all))
-                    b.bar:SetMinMaxValues(0, math.max(1, cc.all)); b.bar:SetValue(cc.done); b.bar:Show()
-                else
-                    b.count:SetText(""); b.bar:Hide()
-                end
-            end
-            b:Show()
-        else
-            b:Hide()
-        end
-    end
+    -- the kit's lists draw the rows by offset (2027-01-01, were Blizzard's faux scroll frames); the place is kept (clamped)
+    win.list:SetData(shown, true)
+    win.cats:SetData(cats, true)
 end
 B.Render = Render
 
 local function BuildWindow()
-    local f = CreateFrame("Frame", "VoidQuestBook", UIParent, "BackdropTemplate")
+    local K = ns.Kit   -- VoidKit.lua loads after the quest files: read it when the window is first made
+    local f = CreateFrame("Frame", "VoidQuestBook", UIParent)
     f:Hide()
     f:SetSize(W, H)
     f:SetPoint("CENTER", 0, 40)
@@ -1069,44 +1015,29 @@ local function BuildWindow()
     f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
     ns.Move(f, { db = function() return VoidMapQuestDB end, key = "questBook" })   -- drag + kept after a restart (VoidMove.lua)
     f:SetClampedToScreen(true)
-    VQ:CreateBackdrop(f)
     tinsert(UISpecialFrames, "VoidQuestBook")
+    K.Window(f, { title = K.ICE .. "Quest Book|r" })   -- the kit's window: title bar + close
 
-    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    title:SetPoint("TOPLEFT", 12, -10)
-    title:SetText("|cff8fd6ffQuest Book|r")
-    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton"); close:SetPoint("TOPRIGHT", 2, 2)
-
-    -- search
-    f.search = CreateFrame("EditBox", nil, f, "SearchBoxTemplate")
-    f.search:SetSize(260, 20); f.search:SetPoint("TOPRIGHT", -36, -10); f.search:SetAutoFocus(false)
-    if f.search.Instructions then f.search.Instructions:SetText("Search quests, rewards or dungeon loot") end
-    f.search:HookScript("OnTextChanged", function(b)
-        local t = strtrim(b:GetText() or "")
+    -- search (the kit's search box, in the title bar; never keeps the keyboard: Enter / Esc / closing the book let go
+    -- of it (2026-11-10: a "/reload" typed afterwards went into the search box instead of chat)
+    f.search = K.Search(f, 260, "Search quests, rewards or dungeon loot", function(t)
         B.query = (#t >= 2) and t or nil
-        FauxScrollFrame_SetOffset(f.scroll, 0); f.scroll:SetVerticalScroll(0)
+        f.list.off = 0   -- back to the top of the list
         Render()
     end)
-
-    -- never keep the keyboard: Enter / Esc / closing the book let go of it (2026-11-10: a "/reload"
-    -- typed afterwards went into the search box instead of chat)
-    f.search:HookScript("OnEnterPressed", function(b) b:ClearFocus() end)
-    f.search:HookScript("OnEscapePressed", function(b) b:ClearFocus() end)
+    f.search:SetPoint("TOPRIGHT", -36, -5)
     f:HookScript("OnHide", function() f.search:ClearFocus() end)
 
     -- only rewards this character can wear / wield (on by default; saved)
     B.usable = VQ:Get("bookUsableOnly") ~= false
-    f.usable = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
-    f.usable:SetSize(22, 22); f.usable:SetPoint("RIGHT", f.search, "LEFT", -150, 0)
-    f.usable:SetChecked(B.usable)
-    f.usable.label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.usable.label:SetPoint("LEFT", f.usable, "RIGHT", 0, 1); f.usable.label:SetText("Only what I can use")
-    f.usable:SetScript("OnClick", function(b)
-        B.usable = b:GetChecked() and true or false
+    f.usable = K.Check(f, "Only what I can use", function(_, v)
+        B.usable = v and true or false
         VQ:Set("bookUsableOnly", B.usable)
-        FauxScrollFrame_SetOffset(f.scroll, 0); f.scroll:SetVerticalScroll(0)
+        f.list.off = 0   -- back to the top of the list
         Render()
     end)
+    f.usable:SetPoint("RIGHT", f.search, "LEFT", -146, 0)
+    f.usable:SetChecked(B.usable)
     f.usable:SetScript("OnEnter", function(s)
         GameTooltip:SetOwner(s, "ANCHOR_BOTTOM")
         GameTooltip:AddLine("Only what I can use")
@@ -1116,32 +1047,19 @@ local function BuildWindow()
     f.usable:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     -- filters
-    f.filters = {}
     local defs = { { "all", "All" }, { "can", "Can do" }, { "log", "In log" }, { "later", "Later" }, { "done", "Done" } }
-    local prev
-    for _, d in ipairs(defs) do
-        local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        b:SetSize(96, 20)
-        if prev then b:SetPoint("LEFT", prev, "RIGHT", 4, 0) else b:SetPoint("TOPLEFT", CAT_W + 20, -38) end
-        b.label = d[2]
-        b:SetScript("OnClick", function()
-            B.filter = d[1]
-            FauxScrollFrame_SetOffset(f.scroll, 0); f.scroll:SetVerticalScroll(0)
-            Render()
-        end)
-        f.filters[d[1]] = b
-        prev = b
-    end
+    f.filterSeg = K.Segments(f, defs, 96, function(key)
+        B.filter = key
+        f.list.off = 0   -- back to the top of the list
+        Render()
+    end)
+    f.filterSeg[1]:SetPoint("TOPLEFT", CAT_W + 20, -38)
+    for _, b in ipairs(f.filterSeg) do b:SetHeight(20) end
+    f.filters = f.filterSeg.buttons
 
     -- categories (left)
-    f.catScroll = CreateFrame("ScrollFrame", nil, f, "FauxScrollFrameTemplate")
-    f.catScroll:SetPoint("TOPLEFT", 10, -40); f.catScroll:SetSize(CAT_W - 16, CAT_ROW * CAT_ROWS)
-    f.catScroll:SetScript("OnVerticalScroll", function(s, o) FauxScrollFrame_OnVerticalScroll(s, o, CAT_ROW, Render) end)
-    f.cats = {}
-    for i = 1, CAT_ROWS do
-        local b = CreateFrame("Button", nil, f)
-        b:SetSize(CAT_W - 20, CAT_ROW)
-        b:SetPoint("TOPLEFT", 10, -40 - (i - 1) * CAT_ROW)
+    -- the kit's list (2027-01-01, was Blizzard's faux scroll frame): 180 px rows from x 10, its thumb 9 px right of them
+    f.cats = K.List(f, CAT_ROW, function(b)
         b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
         b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         b.text:SetPoint("LEFT", 2, 1); b.text:SetPoint("RIGHT", -46, 0); b.text:SetJustifyH("LEFT"); b.text:SetWordWrap(false)
@@ -1155,11 +1073,26 @@ local function BuildWindow()
             if not (s.cat and s.cat.key) then return end
             B.cat = s.cat.key
             if B.query then f.search:SetText("") end
-            FauxScrollFrame_SetOffset(f.scroll, 0); f.scroll:SetVerticalScroll(0)
+            f.list.off = 0   -- back to the top of the list
             Render()
         end)
-        f.cats[i] = b
-    end
+    end, function(b, c2)
+        b.cat = c2
+        if c2.header then
+            b.text:SetText("|cffffd200" .. c2.header .. "|r"); b.count:SetText(""); b.bar:Hide()
+        else
+            local sel = (not B.query) and B.cat == c2.key
+            b.text:SetText((sel and "|cff8fd6ff" or "|cffffffff") .. "  " .. c2.label .. "|r")
+            if c2.list then
+                local cc = Counts(c2.list)
+                b.count:SetText(("%d/%d"):format(cc.done, cc.all))
+                b.bar:SetMinMaxValues(0, math.max(1, cc.all)); b.bar:SetValue(cc.done); b.bar:Show()
+            else
+                b.count:SetText(""); b.bar:Hide()
+            end
+        end
+    end)
+    f.cats:SetPoint("TOPLEFT", 10, -40); f.cats:SetSize(CAT_W - 11, CAT_ROW * CAT_ROWS)
 
     -- summary block (bars)
     f.summary = CreateFrame("Frame", nil, f)
@@ -1185,13 +1118,8 @@ local function BuildWindow()
     f.sumText:SetPoint("TOPLEFT", 0, -64)
 
     -- quest list (right)
-    f.list = CreateFrame("Frame", nil, f)
+    f.list = K.List(f, ROW_H, MakeRow, FillRow)   -- the kit's list (placed by Render: it moves under the summary)
     f.listTitle = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    f.scroll = CreateFrame("ScrollFrame", nil, f, "FauxScrollFrameTemplate")
-    f.scroll:SetPoint("TOPLEFT", f.list, "TOPLEFT"); f.scroll:SetPoint("BOTTOMRIGHT", f.list, "BOTTOMRIGHT")
-    f.scroll:SetScript("OnVerticalScroll", function(s, o) FauxScrollFrame_OnVerticalScroll(s, o, ROW_H, Render) end)
-    f.rows = {}
-    for i = 1, ROWS do f.rows[i] = MakeRow(f.list, i) end
 
     f:SetScript("OnShow", function()
         if B.CheckStale then B:CheckStale() end   -- quests changed while closed

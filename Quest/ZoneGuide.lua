@@ -547,38 +547,31 @@ local VISIBLE = 18
 
 function mod:EnsureWindow()
     if self.win then return self.win end
-    local p = CreateFrame("Frame", "VoidQuestZoneGuides", UIParent, "BackdropTemplate")
-    p:SetSize(360, 500); p:SetPoint("CENTER", UIParent, "CENTER", 160, 0); p:SetClampedToScreen(true)
+    local K = ns.Kit   -- VoidKit.lua loads after the quest files: read it when the window is first made
+    local p = CreateFrame("Frame", "VoidQuestZoneGuides", UIParent)
+    p:SetSize(360, 508); p:SetPoint("CENTER", UIParent, "CENTER", 160, 0); p:SetClampedToScreen(true)
     p:SetFrameStrata("FULLSCREEN_DIALOG"); p:SetToplevel(true)
     p:SetMovable(true); p:EnableMouse(true); p:RegisterForDrag("LeftButton")
     p:SetScript("OnDragStart", p.StartMoving); p:SetScript("OnDragStop", p.StopMovingOrSizing)
     ns.Move(p, { db = function() return VoidMapQuestDB end, key = "zoneGuides" })   -- drag + kept after a restart (VoidMove.lua)
-    VQ:CreateBackdrop(p, 0.96)
-    p.title = p:CreateFontString(nil, "OVERLAY"); VQ:SetFont(p.title, 13, "OUTLINE")
-    p.title:SetPoint("TOP", 0, -8); p.title:SetText("Zone Guides")
-    local close = CreateFrame("Button", nil, p, "UIPanelCloseButton"); close:SetPoint("TOPRIGHT", 2, 2)
+    K.Window(p, { title = K.ICE .. "Zone Guides|r" })   -- the kit's window: title bar + close (content starts under p.top)
     p.sub = p:CreateFontString(nil, "OVERLAY"); VQ:SetFont(p.sub, 10)
-    p.sub:SetPoint("TOPLEFT", 12, -28); p.sub:SetWidth(336); p.sub:SetJustifyH("LEFT"); p.sub:SetTextColor(.8, .8, .8)
+    p.sub:SetPoint("TOPLEFT", 12, -36); p.sub:SetWidth(336); p.sub:SetJustifyH("LEFT"); p.sub:SetTextColor(.8, .8, .8)
 
-    p.here = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
-    p.here:SetSize(160, 20); p.here:SetPoint("TOPLEFT", 12, -46); p.here:SetText("Follow this zone")
-    p.here:SetScript("OnClick", function()
+    p.here = K.Button(p, "Follow this zone", 160, function()
         local z = mod:ForCurrentZone()
         if z then mod:Follow(z) else VQ:Print("This zone has no storyline to follow.") end
     end)
-    p.stop = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
-    p.stop:SetSize(160, 20); p.stop:SetPoint("TOPRIGHT", -12, -46); p.stop:SetText("Stop (back to campaign)")
+    p.here:SetPoint("TOPLEFT", 12, -54)
+    p.stop = K.Button(p, "Stop (back to campaign)", 160, function() mod:Stop() end)
+    p.stop:SetPoint("TOPRIGHT", -12, -54)
     if VQ.FitButton then VQ.FitButton(p.stop, 160) end   -- text fits its button
-    p.stop:SetScript("OnClick", function() mod:Stop() end)
 
-    p.showDone = CreateFrame("CheckButton", nil, p, "UICheckButtonTemplate")
-    p.showDone:SetSize(20, 20); p.showDone:SetPoint("TOPLEFT", 10, -70)
-    p.showDone.text = p.showDone:CreateFontString(nil, "OVERLAY"); VQ:SetFont(p.showDone.text, 10)
-    p.showDone.text:SetPoint("LEFT", p.showDone, "RIGHT", 2, 0); p.showDone.text:SetText("Show completed zones")
-    p.showDone:SetScript("OnClick", function(s)
-        VoidMapQuestDB.zoneShowDone = s:GetChecked() and true or false
+    p.showDone = K.Check(p, "Show completed zones", function(_, v)
+        VoidMapQuestDB.zoneShowDone = v and true or false
         p.scrollOffset = 0; mod:RefreshWindow()
     end)
+    p.showDone:SetPoint("TOPLEFT", 12, -80)
 
     p:EnableMouseWheel(true)
     p:SetScript("OnMouseWheel", function(_, delta)
@@ -600,7 +593,7 @@ function mod:RefreshWindow(keep)
     local cur = self:Current()
     p.sub:SetText(("Following: |cff55ff55%s|r  \226\128\148  click a zone to follow its storyline"):format(
         cur and cur.name or "campaign (no zone guide)"))
-    p.stop:SetEnabled(cur ~= nil)
+    p.stop:SetEnabled(cur ~= nil); p.stop:SetAlpha(cur and 1 or 0.45)   -- the kit's pill has no grey look of its own
     if keep and p.entries then return self:RenderRows(p.entries) end
 
     local entries, lastExp = {}, nil
@@ -661,22 +654,23 @@ function mod:RenderRows(entries)
     for i = 1, VISIBLE do
         local row = p.rows[i]
         if not row then
-            row = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
-            row:SetSize(336, 20); row:SetPoint("TOPLEFT", 12, -96 - (i - 1) * 21)
-            row:SetScript("OnClick", function(s) if s.z then mod:Follow(s.z) end end)
+            row = ns.Kit.Button(p, "", 336, function(s) if s.z then mod:Follow(s.z) end end)
+            row:SetHeight(20); row:SetPoint("TOPLEFT", 12, -104 - (i - 1) * 21)
             p.rows[i] = row
         end
         local e = entries[i + p.scrollOffset]
         if e then
-            row:SetText(e.header and ("|cff8fd6ff%s|r"):format(e.text) or e.text)
+            row:SetLabel(e.header and (ns.Kit.ICE .. "%s|r"):format(e.text) or e.text)
             row.z = e.z
-            row:SetEnabled(not (e.header or e.info))
+            local on = not (e.header or e.info)
+            row:SetEnabled(on)
+            if on then row.text:SetTextColor(1, 1, 1) else row.text:SetTextColor(0.62, 0.62, 0.66) end   -- as the old grey disabled text
             row:Show()
         else
             row:Hide()
         end
     end
-    p:SetHeight(96 + VISIBLE * 21 + 12)
+    p:SetHeight(104 + VISIBLE * 21 + 12)
 end
 
 function mod:ToggleWindow()

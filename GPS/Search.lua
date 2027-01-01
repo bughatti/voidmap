@@ -28,6 +28,7 @@ G.SearchModule = S   -- (for /run timing checks: debugprofilestop around VoidGPS
 
 local A = { 0.56, 0.84, 1 }
 local FONT = "Fonts\\FRIZQT__.TTF"
+local CLEAR, SELRIM = { 0, 0, 0, 0 }, { A[1], A[2], A[3], 0.6 }   -- a row box unpicked (nothing drawn) / the picked row's rim
 local MAX = 8
 
 local FLIGHT = { "wind rider master", "gryphon master", "hippogryph master", "bat handler", "flight master" }
@@ -1141,12 +1142,8 @@ local function makeWidget(parent, width, listParent)
     eb:SetFont(FONT, 11, "")
     eb:SetTextInsets(20, 6, 0, 0)
     eb:SetMaxLetters(60)
-    local bg = eb:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    bg:SetColorTexture(0.10, 0.12, 0.15, 1)
-    local edge = eb:CreateTexture(nil, "BORDER")
-    edge:SetPoint("BOTTOMLEFT"); edge:SetPoint("BOTTOMRIGHT"); edge:SetHeight(1)
-    edge:SetColorTexture(A[1], A[2], A[3], 0.7)
+    local K = ns.Kit
+    K.Field(eb, 6)   -- the kit's input box
     local icon = eb:CreateTexture(nil, "ARTWORK")
     icon:SetTexture("Interface\\Common\\UI-Searchbox-Icon")
     icon:SetSize(12, 12)
@@ -1162,8 +1159,7 @@ local function makeWidget(parent, width, listParent)
     -- "Rares" toggle: the any-rare alert (Hunt.lua) on or off. The host anchors it.
     local rb = CreateFrame("Button", nil, parent)
     rb:SetSize(46, 20)
-    local rbg = rb:CreateTexture(nil, "BACKGROUND")
-    rbg:SetAllPoints()
+    K.Box(rb, K.ROW, K.EDGE, 8)   -- the kit's pill: lit (K.SEL) while the alerts are on
     local rt = rb:CreateFontString(nil, "OVERLAY")
     rt:SetFont(FONT, 10, "")
     rt:SetPoint("CENTER")
@@ -1171,9 +1167,7 @@ local function makeWidget(parent, width, listParent)
     w.rb = rb
     function w:PaintRares(hover)
         local on = not (VoidMapGPSDB and VoidMapGPSDB.rareAlerts == false)
-        local k = hover and 0.5 or 0.35
-        if on then rbg:SetColorTexture(A[1] * k, A[2] * k, A[3] * k, 1)
-        else rbg:SetColorTexture(hover and 0.16 or 0.10, hover and 0.18 or 0.12, hover and 0.22 or 0.15, 1) end
+        K.Recolor(rb, on and K.SEL or K.ROW, { K.A[1], K.A[2], K.A[3], hover and 1 or (on and 0.9 or 0.45) })
         rt:SetTextColor(on and 1 or 0.55, on and 1 or 0.55, on and 1 or 0.6)
     end
     local function rareTip(self)
@@ -1195,12 +1189,7 @@ local function makeWidget(parent, width, listParent)
     list:SetPoint("TOPLEFT", eb, "BOTTOMLEFT", 0, -2)
     list:SetWidth(math.max(width, 300))
     list:SetFrameStrata("DIALOG")
-    local lbg = list:CreateTexture(nil, "BACKGROUND")
-    lbg:SetAllPoints()
-    lbg:SetColorTexture(0.05, 0.05, 0.07, 0.97)
-    local ledge = list:CreateTexture(nil, "BORDER")
-    ledge:SetPoint("TOPLEFT"); ledge:SetPoint("BOTTOMLEFT"); ledge:SetWidth(2)
-    ledge:SetColorTexture(A[1], A[2], A[3], 1)
+    K.Popup(list, 8)   -- the result list: the kit's floating box
     list:Hide()
     w.list, w.rows, w.results, w.sel = list, {}, {}, 1
 
@@ -1210,10 +1199,8 @@ local function makeWidget(parent, width, listParent)
         r = CreateFrame("Button", nil, list)
         r:SetHeight(32)
         r:SetPoint("TOPLEFT", 2, -(i - 1) * 32)
-        r:SetPoint("RIGHT")
-        r.hl = r:CreateTexture(nil, "BACKGROUND")
-        r.hl:SetAllPoints()
-        r.hl:SetColorTexture(A[1], A[2], A[3], 0.18)
+        r:SetPoint("RIGHT", -2, 0)
+        K.Box(r, CLEAR, CLEAR, 6)   -- the picked row: the kit's selection box (paintSel)
         r.name = r:CreateFontString(nil, "OVERLAY")
         r.name:SetFont(FONT, 11, "")
         r.name:SetPoint("TOPLEFT", 8, -4)
@@ -1235,7 +1222,10 @@ local function makeWidget(parent, width, listParent)
     end
 
     function w:Paint()
-        for i, r in ipairs(self.rows) do r.hl:SetShown(i == self.sel and self.results[i] ~= nil) end
+        for i, r in ipairs(self.rows) do
+            local on = i == self.sel and self.results[i] ~= nil
+            K.Recolor(r, on and K.SEL or CLEAR, on and SELRIM or CLEAR)
+        end
     end
 
     -- the one search (2027-01-01, the user picked the mockup): the same results, grouped under People and places, Quests
@@ -1336,7 +1326,7 @@ local function makeWidget(parent, width, listParent)
         end)
     end)
     eb:SetScript("OnEditFocusGained", function() w.dirty = nil; w:Update() end)
-    eb:SetScript("OnEditFocusLost", function() C_Timer.After(0.2, function() if not eb:HasFocus() then list:Hide() end end) end)
+    eb:HookScript("OnEditFocusLost", function() C_Timer.After(0.2, function() if not eb:HasFocus() then list:Hide() end end) end)
     eb:SetScript("OnEscapePressed", function(self) self:ClearFocus(); list:Hide(); if w.onEscape then w.onEscape() end end)
     eb:SetScript("OnEnterPressed", function() flush(); w:Choose(w.sel) end)
     eb:SetScript("OnArrowPressed", function(_, key)
@@ -1407,24 +1397,21 @@ local function buildWindow()
             end
         end })
     end
-    local bg = window:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    bg:SetColorTexture(0.05, 0.05, 0.07, 0.95)
+    local K = ns.Kit
+    K.Popup(window)   -- the Void look: the kit's floating box (2027-01-01)
     local t = window:CreateFontString(nil, "OVERLAY")
     t:SetFont(FONT, 11, "OUTLINE")
     t:SetPoint("LEFT", 8, 0)
     t:SetText("|cff8fd6ffGPS|r")
-    -- x: docked, it turns the docked box off; else it just closes the popup
-    local x = CreateFrame("Button", nil, window)
-    x:SetSize(16, 16)
+    -- x: docked, it turns the docked box off; else it just closes the popup (the kit's close cross)
+    local x = K.Close(window, function()
+        GameTooltip:Hide()
+        if docked() then S:SetDocked(false) else window:Hide() end
+    end)
+    x:SetSize(20, 20)
+    x:ClearAllPoints()
     x:SetPoint("RIGHT", -5, 0)
-    local xt = x:CreateFontString(nil, "OVERLAY")
-    xt:SetFont(FONT, 11, "")
-    xt:SetPoint("CENTER")
-    xt:SetText("x")
-    xt:SetTextColor(0.6, 0.6, 0.66)
-    x:SetScript("OnEnter", function(self)
-        xt:SetTextColor(1, 0.4, 0.4)
+    x:HookScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
         if docked() then
             GameTooltip:SetText("Hide the search box", 1, 1, 1)
@@ -1434,11 +1421,7 @@ local function buildWindow()
         end
         GameTooltip:Show()
     end)
-    x:SetScript("OnLeave", function() xt:SetTextColor(0.6, 0.6, 0.66); GameTooltip:Hide() end)
-    x:SetScript("OnClick", function()
-        GameTooltip:Hide()
-        if docked() then S:SetDocked(false) else window:Hide() end
-    end)
+    x:HookScript("OnLeave", function() GameTooltip:Hide() end)
     local w = makeWidget(window, 260, window)
     w.eb:SetPoint("RIGHT", x, "LEFT", -4, 0)
     w.rb:SetPoint("RIGHT", w.eb, "LEFT", -4, 0)
@@ -2115,13 +2098,14 @@ end
 ----------------------------------------------------------------------
 local card
 local W = 360
-local function button(parent, w, label, onClick)
+local function button(parent, w, label, onClick)   -- the kit's pill
+    local K = ns.Kit
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(w, 20)
-    b.bg = b:CreateTexture(nil, "BACKGROUND"); b.bg:SetAllPoints(); b.bg:SetColorTexture(0, 0.32, 0.45, 1)
+    K.Box(b, K.ROW, { A[1], A[2], A[3], 0.55 }, 8)
     b.t = b:CreateFontString(nil, "OVERLAY"); b.t:SetFont(FONT, 11, ""); b.t:SetPoint("CENTER"); b.t:SetText(label)
-    b:SetScript("OnEnter", function(s) s.bg:SetColorTexture(0, 0.5, 0.7, 1) end)
-    b:SetScript("OnLeave", function(s) s.bg:SetColorTexture(0, 0.32, 0.45, 1) end)
+    b:SetScript("OnEnter", function(s) K.Recolor(s, nil, { A[1], A[2], A[3], 1 }) end)
+    b:SetScript("OnLeave", function(s) K.Recolor(s, nil, { A[1], A[2], A[3], 0.55 }) end)
     b:SetScript("OnClick", onClick)
     return b
 end
@@ -2140,9 +2124,8 @@ local function build()
     f:SetClampedToScreen(true)
     f:EnableMouse(true)
     f:SetPoint("TOP", UIParent, "TOP", 0, -120)
-    local bg = f:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0.04, 0.04, 0.06, 0.97)
-    local edge = f:CreateTexture(nil, "BORDER")
-    edge:SetPoint("TOPLEFT"); edge:SetPoint("BOTTOMLEFT"); edge:SetWidth(2); edge:SetColorTexture(A[1], A[2], A[3], 1)
+    local K = ns.Kit
+    K.Popup(f)   -- the Void look: the kit's floating box (2027-01-01)
     f.icon = CreateFrame("Button", nil, f)
     f.icon:SetSize(32, 32); f.icon:SetPoint("TOPLEFT", 12, -10)
     f.icon.t = f.icon:CreateTexture(nil, "ARTWORK"); f.icon.t:SetAllPoints()
@@ -2160,12 +2143,8 @@ local function build()
     f.kind:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -3)   -- widths, not a RIGHT anchor: that pins the height too
     f.head = text(f, 11, A[1], A[2], A[3])
     f.way = text(f, 10, 0.6, 0.6, 0.66)
-    local x = CreateFrame("Button", nil, f)
-    x:SetSize(18, 18); x:SetPoint("TOPRIGHT", -5, -5)
-    x.t = text(x, 12, 0.6, 0.6, 0.66); x.t:SetPoint("CENTER"); x.t:SetText("x")
-    x:SetScript("OnEnter", function() x.t:SetTextColor(1, 0.4, 0.4) end)
-    x:SetScript("OnLeave", function() x.t:SetTextColor(0.6, 0.6, 0.66) end)
-    x:SetScript("OnClick", function() f:Hide() end)
+    local x = K.Close(f, function() f:Hide() end)   -- the kit's close cross
+    x:SetSize(20, 20)
     f.lines, f.rights, f.rows = {}, {}, {}
     f:SetScript("OnHide", function() f.waiting = nil end)
     -- an item the game was still loading: drawn once more when it arrives (only that one item)

@@ -1,4 +1,5 @@
 if (select(2, ...) or {}).questOff then return end   -- VoidMap Parts.lua: the Quest guide part is off, or the old full VoidQuest still runs it
+local mapNS = select(2, ...) or {}   -- VoidMap's namespace: the kit (VoidKit.lua)
 ----------------------------------------------------------------------
 -- VoidQuest — Leveling Coach
 --
@@ -591,12 +592,10 @@ function mod:RenderStrip(f, top)
         c.detail = c:CreateFontString(nil, "OVERLAY"); VQ:SetFont(c.detail, 10)
         c.detail:SetPoint("TOPLEFT", c.title, "BOTTOMLEFT", 0, -2); c.detail:SetWidth(284); c.detail:SetJustifyH("LEFT")
         c.detail:SetTextColor(.8, .8, .8)
-        c.go = CreateFrame("Button", nil, c, "UIPanelButtonTemplate"); c.go:SetSize(70, 18)
-        c.go:SetScript("OnClick", function() mod:Go() end)
-        c.zones = CreateFrame("Button", nil, c, "UIPanelButtonTemplate"); c.zones:SetSize(80, 18)
-        c.zones:SetText("All zones...")
+        local K = mapNS.Kit   -- the kit's pills (VoidKit.lua loads after the quest files: read when the strip is made)
+        c.go = K.Button(c, "", 70, function() mod:Go() end); c.go:SetHeight(18)
+        c.zones = K.Button(c, "All zones...", 80, function() if VQ.Zones then VQ.Zones:ToggleWindow() end end); c.zones:SetHeight(18)
         if VQ.FitButton then VQ.FitButton(c.zones, 80) end   -- text fits its button
-        c.zones:SetScript("OnClick", function() if VQ.Zones then VQ.Zones:ToggleWindow() end end)
         -- The panel has a fixed height now (quest lines fill the rest), so the general tip and
         -- the max-level story's explainer live in a tooltip on the title instead of taking
         -- two or three lines. Leveling steps keep their detail line: it's the instruction.
@@ -611,8 +610,8 @@ function mod:RenderStrip(f, top)
             GameTooltip:Show()
         end)
         c.hover:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        c.line = c:CreateTexture(nil, "ARTWORK"); c.line:SetHeight(1)
-        c.line:SetColorTexture(0, .78, 1, .35)
+        c.line = c:CreateTexture(nil, "ARTWORK"); c.line:SetTexture("Interface\\Buttons\\WHITE8X8")
+        c.line:SetVertexColor(K.A[1], K.A[2], K.A[3], .35); K.Hairline(c.line, "h")
         f.coach = c
     end
     c:ClearAllPoints(); c:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -27 - top)
@@ -639,8 +638,8 @@ function mod:RenderStrip(f, top)
     if not compact then
         c.go:ClearAllPoints(); c.go:SetPoint("TOPLEFT", c, "TOPLEFT", 0, -h - 4)
         if label then
-            c.go:SetText(label)
-            c.go:SetWidth(math.max(70, (c.go:GetFontString():GetStringWidth() or 50) + 20))
+            c.go:SetLabel(label)
+            c.go:SetWidth(math.max(70, (c.go.text:GetStringWidth() or 50) + 20))
         end
         c.zones:ClearAllPoints()
         if label then c.zones:SetPoint("LEFT", c.go, "RIGHT", 6, 0) else c.zones:SetPoint("TOPLEFT", c, "TOPLEFT", 0, -h - 4) end

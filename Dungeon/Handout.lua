@@ -229,19 +229,13 @@ end
 local offerBox
 local function showOffer(from, ids, zone)
     if not offerBox then
-        local f = CreateFrame("Frame", "VoidDungeonOffer", UIParent, "BackdropTemplate")
+        local f = CreateFrame("Frame", "VoidDungeonOffer", UIParent)
         f:SetSize(300, 60)
         f:SetPoint("TOP", 0, -160)
         f:SetFrameStrata("DIALOG")
-        f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = VoidPX() })
-        f:SetBackdropColor(0.07, 0.07, 0.09, 0.96)
-        f:SetBackdropBorderColor(J.A[1], J.A[2], J.A[3], 0.7)
-        f.title = J.text(f, 11, "OUTLINE")
-        f.title:SetPoint("TOPLEFT", 10, -8)
-        f.title:SetPoint("RIGHT", -28, 0)
-        f.title:SetTextColor(J.A[1], J.A[2], J.A[3])
-        local x = J.button(f, "x", function() f:Hide() end)
-        x:SetPoint("TOPRIGHT", -6, -6)
+        local K = ns.Kit
+        K.Window(f, { title = "" })   -- the Void look: the kit's window (title bar, close cross; 2027-01-01)
+        f.title:SetTextColor(K.A[1], K.A[2], K.A[3])
         f.rows = {}
         f:EnableMouse(true)
         if ns.Move then ns.Move(f, { db = function() return VoidMapDungeonDB end, key = "boeOffer" }) end
@@ -258,7 +252,7 @@ local function showOffer(from, ids, zone)
         if not r then
             r = CreateFrame("Button", nil, f)
             r:SetHeight(20)
-            r:SetPoint("TOPLEFT", 8, -28 - (i - 1) * 22)
+            r:SetPoint("TOPLEFT", 8, -(f.top + 4) - (i - 1) * 22)   -- under the kit's title bar
             r:SetPoint("RIGHT", -8, 0)
             r.icon = r:CreateTexture(nil, "ARTWORK")
             r.icon:SetSize(16, 16)
@@ -295,7 +289,7 @@ local function showOffer(from, ids, zone)
         r:Show()
         shown = i
     end
-    f:SetHeight(36 + shown * 22)
+    f:SetHeight(f.top + 12 + shown * 22)
     f:Show()
 end
 
@@ -487,12 +481,11 @@ end
 
 local function buildMailBox()
     if mailBox or not MailFrame then return end
-    local f = CreateFrame("Frame", "VoidDungeonMailBoE", MailFrame, "BackdropTemplate")
+    local f = CreateFrame("Frame", "VoidDungeonMailBoE", MailFrame)
     f:SetSize(260, 64)
     f:SetPoint("TOPLEFT", MailFrame, "TOPRIGHT", 6, -40)
-    f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = VoidPX() })
-    f:SetBackdropColor(0.07, 0.07, 0.09, 0.96)
-    f:SetBackdropBorderColor(J.A[1], J.A[2], J.A[3], 0.7)
+    local K = ns.Kit
+    K.Popup(f)   -- the Void look: the kit's floating box beside the mail window
     local t = J.text(f, 11, "OUTLINE")
     t:SetPoint("TOPLEFT", 8, -6)
     t:SetTextColor(J.A[1], J.A[2], J.A[3])
@@ -501,7 +494,7 @@ local function buildMailBox()
     f.text:SetPoint("TOPLEFT", 8, -22)
     f.text:SetPoint("RIGHT", -8, 0)
     f.text:SetWordWrap(true)
-    f.go = J.button(f, "Fill the next mail", function(b) H:FillMail(b.name) end)
+    f.go = K.GoldButton(f, "Fill the next mail", 140, 22, function(b) H:FillMail(b.name) end)   -- the one action here
     f.go:SetPoint("BOTTOMLEFT", 8, 6)
     f:EnableMouse(true)
     if ns.Move then ns.Move(f, { db = function() return VoidMapDungeonDB end, key = "boeMail" }) end

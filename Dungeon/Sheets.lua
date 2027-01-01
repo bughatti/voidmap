@@ -47,12 +47,6 @@ local function role()
     return "dps", "DPS"
 end
 
-local function px()   -- one screen pixel (feedback-pixel-perfect-borders)
-    local s = UIParent and UIParent:GetEffectiveScale()
-    if s and s > 0 and PixelUtil and PixelUtil.GetPixelToUIUnitFactor then return PixelUtil.GetPixelToUIUnitFactor() / s end
-    return 1
-end
-
 local pendingOpen   -- "Tips" clicked mid-fight: open once it's over
 
 local function openTips()
@@ -70,25 +64,19 @@ end
 
 local function card()
     if SH.card then return SH.card end
-    local f = CreateFrame("Frame", "VoidDungeonBossCard", UIParent, "BackdropTemplate")
+    local f = CreateFrame("Frame", "VoidDungeonBossCard", UIParent)
     f:SetSize(330, 90)
     f:SetPoint("TOP", 0, -120)
     f:SetFrameStrata("HIGH")
     f:SetClampedToScreen(true)
-    f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = px() })
-    f:SetBackdropColor(0.06, 0.06, 0.08, 0.94)
-    f:SetBackdropBorderColor(A[1], A[2], A[3], 0.7)
-    f.title = J.text(f, 12, "OUTLINE")
-    f.title:SetPoint("TOPLEFT", 10, -8)
-    f.title:SetPoint("RIGHT", -60, 0)
-    f.title:SetJustifyH("LEFT")
-    f.title:SetTextColor(A[1], A[2], A[3])
-    local x = J.button(f, "x", function() f:Hide() end)
-    x:SetPoint("TOPRIGHT", -6, -6)
+    local K = ns.Kit
+    K.Window(f, { title = "" })   -- the Void look: the kit's window (title bar, close cross; 2027-01-01)
+    f.title:SetTextColor(K.A[1], K.A[2], K.A[3])
     local tips = J.button(f, "Tips", openTips)
-    tips:SetPoint("RIGHT", x, "LEFT", -4, 0)
+    tips:SetPoint("RIGHT", f.close, "LEFT", -4, 0)
+    f.title:SetPoint("RIGHT", tips, "LEFT", -6, 0)
     f.body = J.text(f, 11)
-    f.body:SetPoint("TOPLEFT", 10, -28)
+    f.body:SetPoint("TOPLEFT", 10, -(f.top + 6))
     f.body:SetWidth(310)
     f.body:SetJustifyH("LEFT")
     f.body:SetWordWrap(true)
@@ -113,7 +101,7 @@ function SH:Show(b)
     if b[rk] and b[rk] ~= "" then lines[#lines + 1] = ("|cff33ff33%s:|r %s"):format(rl, b[rk]) end
     f.body:SetText(table.concat(lines, "\n\n"))
     -- the game draws more per line than GetStringHeight says (seen in VoidProf): a little room
-    f:SetHeight(math.floor((f.body:GetStringHeight() or 40) * 1.15 + 52))
+    f:SetHeight(math.floor((f.body:GetStringHeight() or 40) * 1.15 + 62))   -- (+10: the body starts under the kit's title bar)
     f:Show()
     return true
 end

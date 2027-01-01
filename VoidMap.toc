@@ -2,7 +2,7 @@
 ## Title: |cff00c7ffVoidMap|r
 ## Notes: The world map in a Void window: same navigation, filters and pins, our own look, a quest list beside it. A quest guide: your next step, where quests start and what they are worth. A GPS: type a place, an NPC or a service and get a route there, through zones. And a dungeon guide: on retail bosses with tips for your role, loot for your spec and your Mythic+ runs; on WoW Forever dungeon maps, quests, boss loot, the path and boss tips
 ## Author: Vede
-## Version: 0.8.0
+## Version: 0.9.0
 ## OptionalDeps: VoidCheatSheet, VoidGPS, VoidQuest
 ## SavedVariables: VoidMapDB, VoidMapDungeonDB, VoidMapMarkDB, VoidMapGPSDB, VoidMapQuestDB, VoidPresenceDB, VoidNet12DB, VoidMapSheetsDB
 ## SavedVariablesPerCharacter: VoidHubCharDB, VoidMapDungeonCharDB, VoidMapCharDB, VoidMapQuestCharDB, VoidMapSheetsCharDB
@@ -12,6 +12,9 @@
 VoidTipLines.lua
 VoidMove.lua
 CharSettings.lua
+# VoidKit = the one Void look every VoidMap screen is drawn with (rounded navy boxes, icy rims, gold = your action;
+# corner pieces in Media): loaded early so every part can use it (2027-01-01)
+VoidKit.lua
 # which parts run (World map, Dungeon guide, Quest guide, GPS): decided here at file load, read by every part's first line
 Parts.lua
 Core.lua
@@ -160,9 +163,6 @@ GPS\Draw.lua
 GPS\FlightMap.lua
 GPS\Search.lua
 # the VoidMap window: one window with a tab per part (Home, World map, Quests, GPS, Dungeons); VoidKit = the shared Void look
-# VoidKit = the one Void look every VoidMap screen is drawn with (rounded navy boxes, icy rims, gold = your action;
-# corner pieces in Media)
-VoidKit.lua
 Window\Main.lua
 # Now: the closest useful thing from where you stand (first tab; quest guide part only)
 Window\Now.lua

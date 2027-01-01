@@ -107,24 +107,18 @@ end
 
 -- The line sits in its own small tag ON TOP of the tooltip, not at its bottom under every other
 -- addon's lines (the user, 2026-11-13: "its working, wish it could go above the box though").
-local function VoidPX()
-    local s = UIParent and UIParent:GetEffectiveScale()
-    if s and s > 0 and PixelUtil and PixelUtil.GetPixelToUIUnitFactor then return PixelUtil.GetPixelToUIUnitFactor() / s end
-    return 1
-end
+local mapNS = select(2, ...) or {}   -- VoidMap's namespace: the kit (VoidKit.lua, loaded after the quest files)
 
 local tag
 local function Tag()
     if tag then return tag end
     -- a child of the tooltip: it fades out and hides with it (on UIParent it stayed solid while the
     -- tooltip faded, Sol review)
-    tag = CreateFrame("Frame", "VoidQuestLootTag", GameTooltip, "BackdropTemplate")
+    tag = CreateFrame("Frame", "VoidQuestLootTag", GameTooltip)
     tag:SetFrameStrata("TOOLTIP")
     tag:SetClampedToScreen(true)
     tag:EnableMouse(false)
-    tag:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = VoidPX() })
-    tag:SetBackdropColor(0.04, 0.04, 0.07, 0.92)
-    tag:SetBackdropBorderColor(0.56, 0.84, 1, 0.6)
+    mapNS.Kit.Popup(tag, 6)   -- the kit's floating box (small: a one-line tag)
     tag.text = tag:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     tag.text:SetPoint("CENTER", 0, 0)
     tag:Hide()

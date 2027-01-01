@@ -162,21 +162,22 @@ G:OnReady(function()
         btn.ready = true
     end
     if InCombatLockdown() then H.setupLater = secureSetup else secureSetup() end
-    local bg = btn:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    bg:SetColorTexture(0.06, 0.25, 0.32, 1)
+    -- the kit's pill (only textures on the secure button: its template and attributes stay as made)
+    local K = ns.Kit
+    local function rim(a) return { K.A[1], K.A[2], K.A[3], a } end
+    K.Box(btn, K.ROW, rim(0.55), 8)
     local t = btn:CreateFontString(nil, "OVERLAY")
     t:SetFont("Fonts\\FRIZQT__.TTF", 10, "")
     t:SetPoint("CENTER")
     t:SetText("Target")
     btn:SetScript("OnEnter", function(self)
-        bg:SetColorTexture(0.1, 0.4, 0.5, 1)
+        K.Recolor(self, nil, rim(1))
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText("Target " .. (H.name or "?"), 1, 1, 1)
         GameTooltip:AddLine("Targets it if it's near you. Each press is one try. Set a key in Key Bindings > AddOns > VoidMap: GPS.", 0.8, 0.8, 0.8, true)
         GameTooltip:Show()
     end)
-    btn:SetScript("OnLeave", function() bg:SetColorTexture(0.06, 0.25, 0.32, 1); GameTooltip:Hide() end)
+    btn:SetScript("OnLeave", function(self) K.Recolor(self, nil, rim(0.55)); GameTooltip:Hide() end)
 
     local ev = CreateFrame("Frame")
     ev:RegisterEvent("NAME_PLATE_UNIT_ADDED")

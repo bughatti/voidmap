@@ -1,48 +1,7 @@
 if (select(2, ...) or {}).questOff then return end   -- VoidMap Parts.lua: the Quest guide part is off, or the old full VoidQuest still runs it
 -- VoidSpy hook: enable with /vspy enable VoidQuest  (no-op if VoidSpy missing/disabled)
--- Borders are one screen pixel (tools/cmd/pixelfix, 2026-11-09). WoW snaps each border
--- piece to the pixel grid, and a thin line on a fractional position can snap to 0 px: a side
--- of a box vanishes. VoidPX() asks for one real pixel, and the hook below (installed once, by
--- the first Void addon loaded) turns snapping off on the edges of flat WHITE8X8 borders, like
--- Blizzard's NineSliceUtil.DisableSharpening, so a 1 px line always covers a pixel. It also
--- moves the border 1/8 px up-left: a side sitting exactly on a pixel's middle (a box centred
--- in an odd-width window) covered no pixel and vanished (2026-11-12).
-local function VoidPX()
-    local s = UIParent and UIParent:GetEffectiveScale()
-    if s and s > 0 and PixelUtil and PixelUtil.GetPixelToUIUnitFactor then return PixelUtil.GetPixelToUIUnitFactor() / s end
-    return 1
-end
-if not _G.__VoidBorderHook2 and hooksecurefunc and NineSliceUtil and NineSliceUtil.ApplyLayout then
-    _G.__VoidBorderHook2 = true
-    local EDGES = { "TopEdge", "BottomEdge", "LeftEdge", "RightEdge",
-                    "TopLeftCorner", "TopRightCorner", "BottomLeftCorner", "BottomRightCorner" }
-    hooksecurefunc(NineSliceUtil, "ApplyLayout", function(c)
-        local i = type(c) == "table" and c.backdropInfo
-        local e = i and i.edgeFile
-        if type(e) ~= "string" or not e:lower():find("white8x8", 1, true) or (tonumber(i.edgeSize) or 0) > 3 then return end
-        for _, k in ipairs(EDGES) do
-            local t = c[k]
-            if t and t.SetSnapToPixelGrid then
-                t:SetSnapToPixelGrid(false)
-                t:SetTexelSnappingBias(0)
-            end
-        end
-        -- the corners hold the box's own points; the edges and the background hang off them
-        local sc = c.GetEffectiveScale and c:GetEffectiveScale()
-        if not (sc and sc > 0 and PixelUtil and PixelUtil.GetPixelToUIUnitFactor) then return end
-        local d = PixelUtil.GetPixelToUIUnitFactor() / sc / 8
-        for n = 5, 8 do
-            local t = c[EDGES[n]]
-            if t and t.GetNumPoints and t:GetNumPoints() == 1 then
-                local p, rel, rp, x, y = t:GetPoint(1)
-                if rel == c then
-                    t:ClearAllPoints()
-                    t:SetPoint(p, c, rp, (x or 0) - d, (y or 0) + d)
-                end
-            end
-        end
-    end)
-end
+-- (2027-01-01: every quest guide window is drawn by the kit, VoidKit.lua; the old backdrop helper and its
+-- 1 px border hook went with VQ:CreateBackdrop.)
 local _, ns = ...   -- ns.Move (VoidMove.lua)
 local function dbg(fmt, ...) if VoidSpy and VoidSpy.Log then VoidSpy:Log("VoidQuest", fmt, ...) end end
 
@@ -60,22 +19,7 @@ VQ.ForeverMobs, VQ.ForeverSpawns, VQ.ForeverSpawnsOurs, VQ.ForeverMobNames = ns.
 VQ.ForeverRep, VQ.ForeverRepScanned = ns.Rep, ns.RepScanned   -- (Data/Rep.lua, 12-28)
 VQ.ForeverBags = ns.ForeverBags   -- (ForeverBags.lua, a shared file VoidBags carries too; 12-28)
 
--- Palette (matches VoidUI cyan accent)
-VQ.palette = {
-    accent     = { 0.56, 0.84, 1 },
-    accentDim  = { 0.56, 0.84, 1, 0.3 },
-    green      = { 0.10, 0.80, 0.35 },
-    yellow     = { 1.00, 0.82, 0.00 },
-    red        = { 0.85, 0.20, 0.20 },
-    text       = { 0.92, 0.92, 0.95 },
-    textDim    = { 0.55, 0.55, 0.62 },
-    bg         = { 0.06, 0.06, 0.10, 0.95 },
-    bgRow      = { 1, 1, 1, 0.04 },
-    bgRowAlt   = { 1, 1, 1, 0.02 },
-}
-
 VQ.font = "Fonts\\FRIZQT__.TTF"
-VQ.texture = "Interface\\Buttons\\WHITE8X8"
 
 ----------------------------------------------------------------------
 -- Module registry
@@ -97,18 +41,6 @@ end
 ----------------------------------------------------------------------
 function VQ:Print(msg)
     DEFAULT_CHAT_FRAME:AddMessage("|cff8fd6ff[VoidMap]|r " .. tostring(msg))
-end
-
-function VQ:CreateBackdrop(frame, alpha)
-    if not frame then return end
-    alpha = alpha or 0.95
-    frame:SetBackdrop({
-        bgFile   = VQ.texture,
-        edgeFile = VQ.texture,
-        edgeSize = VoidPX(),
-    })
-    frame:SetBackdropColor(self.palette.bg[1], self.palette.bg[2], self.palette.bg[3], alpha)
-    frame:SetBackdropBorderColor(self.palette.accent[1], self.palette.accent[2], self.palette.accent[3], 0.5)
 end
 
 function VQ:SetFont(fontString, size, flags)
@@ -149,29 +81,39 @@ function VQ:ShowCopy(title, text)
     text = tostring(text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
     local f = VQ._copyFrame
     if not f then
-        f = CreateFrame("Frame", "VoidQuestCopyFrame", UIParent, "BackdropTemplate")
+        local K = ns.Kit   -- VoidKit.lua loads after the quest files: read it when the box is first made
+        f = CreateFrame("Frame", "VoidQuestCopyFrame", UIParent)
         f:SetSize(600, 440); f:SetPoint("CENTER"); f:SetFrameStrata("DIALOG"); f:SetToplevel(true)
         f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
         f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
         ns.Move(f, { db = function() return VoidMapQuestDB end, key = "copy" })   -- drag + kept after a restart (VoidMove.lua)
-        VQ:CreateBackdrop(f, 0.97)
-        f.titleFS = f:CreateFontString(nil, "OVERLAY"); VQ:SetFont(f.titleFS, 13, "OUTLINE")
-        f.titleFS:SetPoint("TOP", 0, -10)
-        local close = CreateFrame("Button", nil, f, "UIPanelCloseButton"); close:SetPoint("TOPRIGHT", 2, 2)
-        local sf = CreateFrame("ScrollFrame", "VoidQuestCopyScroll", f, "UIPanelScrollFrameTemplate")
-        sf:SetPoint("TOPLEFT", 12, -32); sf:SetPoint("BOTTOMRIGHT", -32, 42)
+        K.Window(f, { title = "VoidMap" })
+        local area = CreateFrame("Frame", nil, f)
+        area:SetPoint("TOPLEFT", 12, -(f.top + 6)); area:SetPoint("BOTTOMRIGHT", -12, 42)
+        K.Box(area, K.FIELD, K.EDGE, 6)
+        local sf = CreateFrame("ScrollFrame", "VoidQuestCopyScroll", area)
+        sf:SetPoint("TOPLEFT", 6, -6); sf:SetPoint("BOTTOMRIGHT", -6, 6)
         local eb = CreateFrame("EditBox", nil, sf)
-        eb:SetMultiLine(true); eb:SetFontObject(ChatFontNormal); eb:SetWidth(540); eb:SetAutoFocus(false)
+        eb:SetMultiLine(true); eb:SetFontObject(ChatFontNormal); eb:SetWidth(552); eb:SetAutoFocus(false)
         eb:SetScript("OnEscapePressed", function() f:Hide() end)
+        eb:SetScript("OnCursorChanged", function(_, _, y, _, h)   -- keep the cursor in view
+            local top = sf:GetVerticalScroll()
+            if -y < top then sf:SetVerticalScroll(-y) elseif -y + h > top + sf:GetHeight() then sf:SetVerticalScroll(-y + h - sf:GetHeight()) end
+        end)
         sf:SetScrollChild(eb); f.eb = eb
+        sf:EnableMouseWheel(true)
+        sf:SetScript("OnMouseWheel", function(s, d)
+            local m = math.max(0, eb:GetHeight() - s:GetHeight())
+            s:SetVerticalScroll(math.min(m, math.max(0, s:GetVerticalScroll() - d * 30)))
+        end)
+        area:EnableMouse(true); area:SetScript("OnMouseDown", function() eb:SetFocus() end)
         local hint = f:CreateFontString(nil, "OVERLAY"); VQ:SetFont(hint, 10)
         hint:SetPoint("BOTTOMRIGHT", -14, 16); hint:SetText("Ctrl+A, Ctrl+C to copy")
-        local sel = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        sel:SetSize(90, 22); sel:SetPoint("BOTTOMLEFT", 12, 12); sel:SetText("Select All")
-        sel:SetScript("OnClick", function() eb:SetFocus(); eb:HighlightText() end)
+        local sel = K.Button(f, "Select All", 90, function() eb:SetFocus(); eb:HighlightText() end)
+        sel:SetPoint("BOTTOMLEFT", 12, 12)
         VQ._copyFrame = f
     end
-    f.titleFS:SetText("|cff8fd6ff" .. tostring(title or "VoidMap") .. "|r")
+    f.title:SetText(ns.Kit.ICE .. tostring(title or "VoidMap") .. "|r")
     f.eb:SetText(text)
     f:Show(); f.eb:SetFocus(); f.eb:HighlightText()
 end

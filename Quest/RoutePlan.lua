@@ -949,7 +949,7 @@ draw = function(plan, why)
     W.foot:SetText(table.concat(foot, "\n"))
     -- tall enough for every step (the first plan with pick-ups hid its last steps under the notes,
     -- the user's screen 2026-11-11), up to most of the screen; the rest scrolls
-    local want = 36 + (W.summary:GetStringHeight() or 14) + 6 + i * ROW_H + 6 + (W.foot:GetStringHeight() or 0) + 36
+    local want = 44 + (W.summary:GetStringHeight() or 14) + 6 + i * ROW_H + 6 + (W.foot:GetStringHeight() or 0) + 36
     local maxH = (UIParent:GetHeight() or 800) * 0.85
     W:SetHeight(math.max(200, math.min(maxH, want)))
     W.scroll:SetVerticalScroll(0)
@@ -958,25 +958,21 @@ P.Render = render
 
 local function build()
     if W then return W end
-    W = CreateFrame("Frame", "VoidQuestRouteFrame", UIParent, "BackdropTemplate")
+    local K = ns.Kit   -- VoidKit.lua loads after the quest files: read it when the window is first made
+    W = CreateFrame("Frame", "VoidQuestRouteFrame", UIParent)
     W:SetSize(520, 420)
     W:SetPoint("CENTER", 180, 40)
-    VQ:CreateBackdrop(W, 0.94)
     W:SetFrameStrata("HIGH")
     W:SetMovable(true); W:EnableMouse(true); W:RegisterForDrag("LeftButton")
     W:SetScript("OnDragStart", W.StartMoving); W:SetScript("OnDragStop", W.StopMovingOrSizing)
     ns.Move(W, { db = function() return VoidMapQuestDB end, key = "route" })   -- drag + kept after a restart (VoidMove.lua)
     W:SetClampedToScreen(true)
     tinsert(UISpecialFrames, "VoidQuestRouteFrame")
-    local title = W:CreateFontString(nil, "OVERLAY"); VQ:SetFont(title, 13, "OUTLINE")
-    title:SetPoint("TOPLEFT", 10, -8); title:SetText("|cff8fd6ffVoidMap|r Route: the best order for your quests")
-    local close = CreateFrame("Button", nil, W, "UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT", 2, 2)
+    K.Window(W, { title = K.ICE .. "VoidMap|r Route: the best order for your quests" })   -- the kit's window: title bar + close
     W.summary = W:CreateFontString(nil, "OVERLAY"); VQ:SetFont(W.summary, 11)
-    W.summary:SetPoint("TOPLEFT", 10, -28); W.summary:SetPoint("RIGHT", -10, 0); W.summary:SetJustifyH("LEFT")
-    local refresh = CreateFrame("Button", nil, W, "UIPanelButtonTemplate")
-    refresh:SetSize(70, 18); refresh:SetPoint("BOTTOMRIGHT", -8, 8); refresh:SetText("Plan again")
-    refresh:SetScript("OnClick", function() render(true) end)   -- from scratch
+    W.summary:SetPoint("TOPLEFT", 10, -38); W.summary:SetPoint("RIGHT", -10, 0); W.summary:SetJustifyH("LEFT")
+    local refresh = K.Button(W, "Plan again", 76, function() render(true) end)   -- from scratch
+    refresh:SetHeight(20); refresh:SetPoint("BOTTOMRIGHT", -8, 8)
     W.planning = W:CreateFontString(nil, "OVERLAY"); VQ:SetFont(W.planning, 10)
     W.planning:SetPoint("RIGHT", refresh, "LEFT", -8, 0); W.planning:SetText("|cffffd200planning...|r"); W.planning:Hide()
     W.foot = W:CreateFontString(nil, "OVERLAY"); VQ:SetFont(W.foot, 10)

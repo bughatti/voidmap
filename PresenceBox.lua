@@ -113,13 +113,13 @@ function P:SetShown(on)
 end
 
 local function build()
-    local f = CreateFrame("Button", "VoidPresenceBox", UIParent, "BackdropTemplate")
+    local f = CreateFrame("Button", "VoidPresenceBox", UIParent)
     f:SetSize(150, 40)
     f:SetFrameStrata("MEDIUM")
     f:SetClampedToScreen(true)
-    f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = VoidPX() })
-    f:SetBackdropColor(0.05, 0.05, 0.08, 0.8)
-    f:SetBackdropBorderColor(A[1], A[2], A[3], 0.45)
+    -- the Void look: the kit's floating box (2027-01-01; every host carries VoidKit)
+    local K = pbNS and pbNS.Kit
+    if K then K.Popup(f, 8) end
     -- Ctrl + Alt + mouse wheel resizes it (12-27): before its saved spot, so that lands where it was; the spot and the
     -- size go in the shared table with a fresh stamp, so the newest copy wins as with a drag
     if pbNS and pbNS.MoveSize then

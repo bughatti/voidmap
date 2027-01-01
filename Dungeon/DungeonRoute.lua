@@ -254,9 +254,6 @@ local function colourKey()
     if keyBox then return keyBox end
     keyBox = CreateFrame("Frame", nil, layer)
     keyBox:SetFrameLevel(layer:GetFrameLevel() + 3)
-    local bg = keyBox:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    bg:SetColorTexture(0, 0, 0, 0.6)
     local y, w = -5, 0
     for _, k in ipairs(KEY) do
         local st = STYLE[k[1]]
@@ -273,6 +270,7 @@ local function colourKey()
         y = y - 13
     end
     keyBox:SetSize(math.max(w, 80), -y + 3)
+    ns.Kit.Box(keyBox, ns.Kit.BG, ns.Kit.EDGE, 6)   -- the key: a small kit box on the map
     return keyBox
 end
 R.ColourKey = colourKey

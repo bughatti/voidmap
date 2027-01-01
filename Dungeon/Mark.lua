@@ -341,33 +341,33 @@ function VM:Macro()
     return table.concat(lines, "\n"), plan
 end
 
-local function px()   -- one screen pixel (borders: never a plain 1, feedback-pixel-perfect-borders)
-    local s = UIParent and UIParent:GetEffectiveScale()
-    if s and s > 0 and PixelUtil and PixelUtil.GetPixelToUIUnitFactor then return PixelUtil.GetPixelToUIUnitFactor() / s end
-    return 1
-end
-
 -- Made once at load, never later (secure setup only at load: a /reload in combat).
 local A = { 0.56, 0.84, 1 }
-local btn = CreateFrame("Button", "VoidMarkButton", UIParent, "SecureActionButtonTemplate,BackdropTemplate")
+local btn = CreateFrame("Button", "VoidMarkButton", UIParent, "SecureActionButtonTemplate,BackdropTemplate")   -- kit:keep secure button: its template stays as made (the backdrop part is unused; the kit draws it)
 VM.Button = btn
 btn:SetSize(104, 30)
 btn:SetPoint("CENTER", UIParent, "CENTER", 0, -200)
 btn:SetFrameStrata("MEDIUM")
 btn:SetClampedToScreen(true)
--- The border is drawn again at login and when the UI scale or window size changes: at load the UI
--- scale isn't applied yet, so "one pixel" came out too thin and the right side vanished (the user,
--- 2026-11-14: "right side missing line").
-local looks = {}   -- [frame] = its background colour
+-- The Void look, from the kit (2027-01-01: one look): the board and the big Mark button are the kit's floating box,
+-- the Mark pack button its pill. VoidKit.lua loads after this file, so they're drawn at ADDON_LOADED (only textures
+-- on the secure buttons: their templates and attributes stay as made); later calls only recolour (the slider).
+local looks = {}   -- [frame] = "popup" (the kit's floating box) or "button" (its pill)
 local bgAlpha = {}  -- [frame] = function: its background opacity (the board's slider, the user 2026-11-14)
-local function look(f, r, g, b, a)
-    looks[f] = looks[f] or { r, g, b, a }
-    local c = looks[f]
-    f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = px() })
-    f:SetBackdropColor(c[1], c[2], c[3], bgAlpha[f] and bgAlpha[f]() or c[4])
-    f:SetBackdropBorderColor(A[1], A[2], A[3], 0.6)
+local function look(f, kind)
+    looks[f] = looks[f] or kind
+    local a = bgAlpha[f] and bgAlpha[f]()
+    if a then f.bgA = a end   -- what the background is drawn at (the slider's check reads it)
+    local K = ns.Kit
+    if not K then return end
+    if looks[f] == "button" then
+        K.Box(f, K.ROW, { K.A[1], K.A[2], K.A[3], 0.55 }, 8)
+    else
+        K.Popup(f)
+        if a then K.Recolor(f, { K.BG[1], K.BG[2], K.BG[3], a }) end   -- only the background fades
+    end
 end
-look(btn, 0.08, 0.08, 0.13, 0.95)
+look(btn, "button")
 btn.text = btn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 btn.text:SetPoint("CENTER")
 btn.text:SetText(icon(SKULL) .. " Mark pack")
@@ -396,14 +396,14 @@ btn:Hide()
 -- combat starts (PLAYER_REGEN_DISABLED comes just before the lock), so it never marks a stale plate.
 ----------------------------------------------------------------------
 local ROWS, BTNS, ROW_H, BTN = 8, 7, 26, 22   -- the user, 11-14: "a little bigger"
-local board = CreateFrame("Frame", "VoidMarkBoard", UIParent, "BackdropTemplate")
+local board = CreateFrame("Frame", "VoidMarkBoard", UIParent)
 VM.Board = board
 board:SetSize(460, 40)
 board:SetPoint("CENTER", UIParent, "CENTER", 0, 120)
 board:SetFrameStrata("DIALOG")
 board:SetClampedToScreen(true)
 bgAlpha[board] = function() return VoidMapMarkDB and VoidMapMarkDB.boardAlpha or 0.94 end
-look(board, 0.04, 0.04, 0.07, 0.94)
+look(board, "popup")
 board:Hide()
 -- the title bar: grab here to drag the board (the rows are full of buttons)
 board.bar = CreateFrame("Frame", nil, board)
@@ -480,13 +480,11 @@ fade:SetPoint("BOTTOMRIGHT", -40, 10)
 fade:SetMinMaxValues(0.1, 1)
 fade:SetValueStep(0.05)
 if fade.SetObeyStepOnDrag then fade:SetObeyStepOnDrag(true) end
-local track = fade:CreateTexture(nil, "BACKGROUND")
-track:SetColorTexture(1, 1, 1, 0.18)
-track:SetHeight(3)
-track:SetPoint("LEFT"); track:SetPoint("RIGHT")
+-- its track is the kit's slider track (a K.FIELD box) and its thumb gold (your setting), drawn with the rest at
+-- ADDON_LOADED (skin, below): the kit loads after this file
 fade:SetThumbTexture("Interface\\Buttons\\WHITE8X8")
 local thumb = fade:GetThumbTexture()
-if thumb then thumb:SetSize(8, 14); thumb:SetVertexColor(A[1], A[2], A[3]) end
+if thumb then thumb:SetSize(8, 14) end
 fade.pct = board:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 fade.pct:SetPoint("LEFT", fade, "RIGHT", 6, 0)
 local function showPct(v) fade.pct:SetText(("%d%%"):format(math.floor(v * 100 + 0.5))) end
@@ -1178,7 +1176,7 @@ function VM:AutoMacro()
 end
 
 -- the checkbox in the board's title bar (saved; account-wide like the board's spot)
-local auto = CreateFrame("CheckButton", nil, board, "UICheckButtonTemplate")
+local auto = CreateFrame("CheckButton", nil, board)   -- (never shown: no look of its own)
 board.auto = auto
 auto:SetSize(22, 22)
 auto:SetPoint("LEFT", board.title, "RIGHT", 10, 0)
@@ -1201,30 +1199,31 @@ end)
 auto:SetScript("OnLeave", function() GameTooltip:Hide() end)
 auto:Hide()   -- the board is always up now and its big check marks everything: the box had nothing left to do
 
--- "learn my picks" (off by default): only then do your clicks teach the board
-local learnBox = CreateFrame("CheckButton", nil, board, "UICheckButtonTemplate")
-board.learnBox = learnBox
-learnBox:SetSize(20, 20)
-learnBox:SetPoint("LEFT", board.title, "RIGHT", 8, 0)
-learnBox:SetFrameLevel((board.bar:GetFrameLevel() or 1) + 3)
-learnBox.label = learnBox:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-learnBox.label:SetPoint("LEFT", learnBox, "RIGHT", 1, 0)
-learnBox.label:SetText("learn my picks")
-learnBox:SetScript("OnShow", function(self) self:SetChecked(db().learnPicks and true or false) end)
-learnBox:SetScript("OnClick", function(self)
-    db().learnPicks = self:GetChecked() and true or nil
-    say(db().learnPicks and "learning on: markers you pick on the board become green-check suggestions for mobs that look the same."
-        or "learning off: your clicks only mark; green checks come from the dungeon's mob list only.")
-    if board:IsShown() and not InCombatLockdown() then board:Fill() end
-end)
-learnBox:SetScript("OnEnter", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_TOP")
-    GameTooltip:AddLine("Learn my picks")
-    GameTooltip:AddLine("Off: the green checks come only from the dungeon's mob list (healers, mana burn, crowd control, summoners first), and your clicks only mark.", 0.8, 0.8, 0.8, true)
-    GameTooltip:AddLine("On: the markers you pick are remembered for mobs that look the same, and win over the list. Leave it off while testing.", 0.8, 0.8, 0.8, true)
-    GameTooltip:Show()
-end)
-learnBox:SetScript("OnLeave", function() GameTooltip:Hide() end)
+-- "learn my picks" (off by default): only then do your clicks teach the board. The kit's tick box (VoidKit.lua loads
+-- after this file: made at ADDON_LOADED by skin, below; not a secure frame)
+local function makeLearnBox()
+    local K = ns.Kit
+    if board.learnBox or not (K and K.Check) then return end
+    local learnBox = K.Check(board, "learn my picks", function(_, on)
+        db().learnPicks = on and true or nil
+        say(db().learnPicks and "learning on: markers you pick on the board become green-check suggestions for mobs that look the same."
+            or "learning off: your clicks only mark; green checks come from the dungeon's mob list only.")
+        if board:IsShown() and not InCombatLockdown() then board:Fill() end
+    end)
+    board.learnBox = learnBox
+    learnBox:SetPoint("LEFT", board.title, "RIGHT", 10, 0)
+    learnBox:SetFrameLevel((board.bar:GetFrameLevel() or 1) + 3)
+    learnBox:SetScript("OnShow", function(self) self:SetChecked(db().learnPicks and true or false) end)
+    learnBox:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine("Learn my picks")
+        GameTooltip:AddLine("Off: the green checks come only from the dungeon's mob list (healers, mana burn, crowd control, summoners first), and your clicks only mark.", 0.8, 0.8, 0.8, true)
+        GameTooltip:AddLine("On: the markers you pick are remembered for mobs that look the same, and win over the list. Leave it off while testing.", 0.8, 0.8, 0.8, true)
+        GameTooltip:Show()
+    end)
+    learnBox:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    learnBox:SetChecked(db().learnPicks and true or false)
+end
 
 
 function board:Fill()
@@ -1356,13 +1355,13 @@ end)
 -- exactly what the check would and the check's PostClick says how many. Up whenever the board is (dungeon / raid
 -- groups, unless /vmark hide). Bright with the number it will mark; dim when there's nothing to mark, and in combat
 -- (the game locks marking for addons then; the marker bar keys still work). Made once at load (secure setup).
-local go = CreateFrame("Button", "VoidMarkGo", UIParent, "SecureActionButtonTemplate,BackdropTemplate")
+local go = CreateFrame("Button", "VoidMarkGo", UIParent, "SecureActionButtonTemplate,BackdropTemplate")   -- kit:keep secure button: its template stays as made (the backdrop part is unused; the kit draws it)
 VM.Go = go
 go:SetSize(72, 72)
 go:SetPoint("CENTER", UIParent, "CENTER", 300, 120)
 go:SetFrameStrata("MEDIUM")
 go:SetClampedToScreen(true)
-look(go, 0.08, 0.08, 0.13, 0.92)
+look(go, "popup")
 go.tex = go:CreateTexture(nil, "ARTWORK")
 go.tex:SetSize(44, 44)
 go.tex:SetPoint("TOP", 0, -6)
@@ -1778,7 +1777,7 @@ btn:SetScript("PostClick", function(_, button, down)
     end)
 end)
 btn:SetScript("OnEnter", function(self)
-    self:SetBackdropBorderColor(A[1], A[2], A[3], 1)
+    if ns.Kit then ns.Kit.Recolor(self, nil, { A[1], A[2], A[3], 1 }) end   -- the kit pill's hover rim
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     GameTooltip:AddLine("Mark the pack")
     GameTooltip:AddLine("Out in the world: Skull and X on the two mobs that matter most (healers, mana burn, crowd control first), then a crowd-control marker for each class in your group that has one.", 0.8, 0.8, 0.8, true)
@@ -1788,10 +1787,30 @@ btn:SetScript("OnEnter", function(self)
     GameTooltip:Show()
 end)
 btn:SetScript("OnLeave", function(self)
-    self:SetBackdropBorderColor(A[1], A[2], A[3], 0.6)
+    if ns.Kit then ns.Kit.Recolor(self, nil, { A[1], A[2], A[3], 0.55 }) end
     GameTooltip:Hide()
 end)
 
+
+-- The kit's pieces on the board, once VoidKit.lua has loaded (it loads after this file): the boxes (look), the
+-- "learn my picks" tick box, the "forget" pill, the slider's track and gold thumb. Only textures and non-secure
+-- frames: the secure buttons keep their templates and attributes. Runs at ADDON_LOADED (also after a /reload in combat).
+local function skin()
+    local K = ns.Kit
+    if not K or board.skinned then return end
+    board.skinned = true
+    look(btn); look(board); look(go)
+    makeLearnBox()
+    K.Box(forget, K.ROW, { K.A[1], K.A[2], K.A[3], 0.55 }, 6)   -- the kit's pill
+    forget:HookScript("OnEnter", function(s) K.Recolor(s, nil, { K.A[1], K.A[2], K.A[3], 1 }) end)
+    forget:HookScript("OnLeave", function(s) K.Recolor(s, nil, { K.A[1], K.A[2], K.A[3], 0.55 }) end)
+    local track = CreateFrame("Frame", nil, board)   -- the kit's slider track, under the slider (its thumb on top)
+    track:SetPoint("LEFT", fade, "LEFT"); track:SetPoint("RIGHT", fade, "RIGHT"); track:SetHeight(6)
+    track:SetFrameLevel(board:GetFrameLevel() + 1)
+    fade:SetFrameLevel(board:GetFrameLevel() + 2)
+    K.Box(track, K.FIELD, K.EDGE, 3)
+    if thumb then thumb:SetVertexColor(K.GOLD[1], K.GOLD[2], K.GOLD[3]) end   -- your setting: gold
+end
 local combat = CreateFrame("Frame")
 combat:RegisterEvent("PLAYER_REGEN_DISABLED")   -- comes just before the lock: empty the macro
 combat:RegisterEvent("PLAYER_REGEN_ENABLED")
@@ -1846,6 +1865,7 @@ combat:SetScript("OnEvent", function(self, event, name)
         if ns.Move then ns.Move(board, { db = db, key = "board", handle = board.bar }) end
         if ns.Move then ns.Move(go, { db = db, key = "goButton" }) end
         -- secure setup at load (also after a /reload in combat): up in dungeon and raid groups unless turned off
+        skin()   -- the kit is in now
         board:SyncFade()
         board:Sync()
         -- once: picks learned before learning became opt-in were test clicks (the user, 11-14)

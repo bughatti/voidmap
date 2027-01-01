@@ -673,7 +673,7 @@ local function build()
     tool = CreateFrame("Frame", nil, M.toolbar)
     tool:SetAllPoints(M.toolbar)
     tool:SetFrameLevel(M.toolbar:GetFrameLevel() + 100)   -- over Blizzard's Pin / Filter buttons
-    U.Fill(tool, U.BG[1], U.BG[2], U.BG[3], 1):SetAllPoints()
+    ns.Kit.Box(tool, ns.Kit.NAVY, { 0, 0, 0, 0 }, 2)   -- the window's navy, opaque: covers Blizzard's Pin / Filter buttons under it
     tool:EnableMouse(true)
     local back = U.Button(tool, "< World map", nil, 20,
         function() G.closedHere[insideJID() or 0] = true; G:SetMode(false) end,

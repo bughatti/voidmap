@@ -327,48 +327,19 @@ end
 ----------------------------------------------------------------------
 -- Window
 ----------------------------------------------------------------------
--- 1-pixel border that can't lose a side (VoidLFG's B.PixelBox, 2026-11-18)
-local function PixelBox(f)
-    local s = UIParent and UIParent:GetEffectiveScale()
-    local px = ((s and s > 0 and PixelUtil and PixelUtil.GetPixelToUIUnitFactor) and (PixelUtil.GetPixelToUIUnitFactor() / s) or 1) * 1.01
-    local function tex(layer)
-        local t = f:CreateTexture(nil, layer, nil, -8)
-        t:SetTexture("Interface\\Buttons\\WHITE8X8")
-        if t.SetSnapToPixelGrid then t:SetSnapToPixelGrid(true) end
-        return t
-    end
-    local bg = tex("BACKGROUND")
-    bg:SetPoint("TOPLEFT", f, "TOPLEFT", px, -px); bg:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -px, px)
-    local top, bottom, left, right = tex("BORDER"), tex("BORDER"), tex("BORDER"), tex("BORDER")
-    top:SetPoint("TOPLEFT", f, "TOPLEFT"); top:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", 0, -px)
-    bottom:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, px); bottom:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT")
-    left:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -px); left:SetPoint("BOTTOMRIGHT", f, "BOTTOMLEFT", px, px)
-    right:SetPoint("TOPLEFT", f, "TOPRIGHT", -px, -px); right:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, px)
-    local edges = { top, bottom, left, right }
-    f.SetBackdropColor = function(_, r, g, b, a) bg:SetVertexColor(r, g, b, a or 1) end
-    f.SetBackdropBorderColor = function(_, r, g, b, a) for _, t in ipairs(edges) do t:SetVertexColor(r, g, b, a or 1) end end
-    return f
-end
-VQ.PixelBox = PixelBox   -- shared: the guide panel's pick-up box (LevelCoach.lua) uses it at draw time
-
-local function flatButton(parent, w, h, text)
-    local b = CreateFrame("Button", nil, parent)
-    b:SetSize(w, h)
-    PixelBox(b)
-    b.t = b:CreateFontString(nil, "OVERLAY"); VQ:SetFont(b.t, 11)
-    b.t:SetPoint("CENTER"); b.t:SetText(text or "")
-    local function paint(s)
-        s:SetBackdropColor(0.11, 0.11, 0.15, 1)
-        local on = s:IsEnabled()
-        s:SetBackdropBorderColor(s.hover and on and 0 or 0.28, s.hover and on and 0.78 or 0.28, s.hover and on and 1 or 0.34, 1)
-        local c = on and 0.9 or 0.45
-        s.t:SetTextColor(c, c, c)
-    end
+-- a pill from the kit (K.Button; Post is the gold one) with a tooltip and a dimmed look while it can't be clicked.
+-- b.t = its words (the kit's b.text).
+local function flatButton(parent, w, h, text, gold)
+    local K = ns.Kit
+    local b = gold and K.GoldButton(parent, text or "", w, h) or K.Button(parent, text or "", w)
+    b:SetHeight(h)
+    b.t = b.text
+    local function paint(s) s:SetAlpha(s:IsEnabled() and 1 or 0.45) end
     b.paint = paint
-    b:SetScript("OnEnter", function(s) s.hover = true; paint(s); if s.tipText then
+    b:HookScript("OnEnter", function(s) if s.tipText then
         GameTooltip:SetOwner(s, "ANCHOR_TOP"); GameTooltip:AddLine(s.tipTitle or "")
         GameTooltip:AddLine(s.tipText, .85, .85, .85, true); GameTooltip:Show() end end)
-    b:SetScript("OnLeave", function(s) s.hover = false; paint(s); GameTooltip:Hide() end)
+    b:HookScript("OnLeave", function() GameTooltip:Hide() end)
     b:HookScript("OnEnable", paint); b:HookScript("OnDisable", paint)
     paint(b)
     return b
@@ -392,28 +363,22 @@ local function Build()
     f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
     f:SetClampedToScreen(true)
     ns.Move(f, { db = function() return VoidMapQuestDB end, key = "questLfg" })   -- drag + kept after a restart (VoidMove.lua)
-    PixelBox(f)
-    local p = VQ.palette
-    f:SetBackdropColor(p.bg[1], p.bg[2], p.bg[3], 0.95)
-    f:SetBackdropBorderColor(p.accent[1], p.accent[2], p.accent[3], 0.5)
+    local K = ns.Kit   -- VoidKit.lua loads after the quest files: read it when the window is first made
+    K.Window(f, {})   -- the kit's window: title bar (f.title, filled by L:Render) + close
     tinsert(UISpecialFrames, "VoidQuestLFG")   -- Esc closes it
 
-    f.title = f:CreateFontString(nil, "OVERLAY"); VQ:SetFont(f.title, 13)
-    f.title:SetPoint("TOPLEFT", 10, -9); f.title:SetPoint("RIGHT", -28, 0); f.title:SetJustifyH("LEFT")
-    f.title:SetWordWrap(false)
-    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton"); close:SetPoint("TOPRIGHT", 2, 2)
     f.sub = f:CreateFontString(nil, "OVERLAY"); VQ:SetFont(f.sub, 11)
-    f.sub:SetPoint("TOPLEFT", 10, -28); f.sub:SetPoint("RIGHT", -10, 0); f.sub:SetJustifyH("LEFT")
+    f.sub:SetPoint("TOPLEFT", 10, -36); f.sub:SetPoint("RIGHT", -10, 0); f.sub:SetJustifyH("LEFT")
     f.sub:SetTextColor(.7, .7, .7)
     f.sub:SetWordWrap(false)   -- one line: two ran into "In chat" below (three long boss names)
 
     local h1 = f:CreateFontString(nil, "OVERLAY"); VQ:SetFont(h1, 11)
-    h1:SetPoint("TOPLEFT", 10, -50); h1:SetTextColor(.53, .8, 1); h1:SetText("In chat, last 30 minutes")
+    h1:SetPoint("TOPLEFT", 10, -58); h1:SetTextColor(K.A[1], K.A[2], K.A[3]); h1:SetText("In chat, last 30 minutes")
     f.rows = {}
     for i = 1, ROWS do
         local r = CreateFrame("Button", nil, f)
         r:SetHeight(ROW_H)
-        r:SetPoint("TOPLEFT", 10, -66 - (i - 1) * ROW_H); r:SetPoint("RIGHT", f, "RIGHT", -10, 0)
+        r:SetPoint("TOPLEFT", 10, -74 - (i - 1) * ROW_H); r:SetPoint("RIGHT", f, "RIGHT", -10, 0)
         r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         local hl = r:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.08)
         r.text = r:CreateFontString(nil, "OVERLAY"); VQ:SetFont(r.text, 11)
@@ -436,20 +401,19 @@ local function Build()
         f.rows[i] = r
     end
     f.none = f:CreateFontString(nil, "OVERLAY"); VQ:SetFont(f.none, 11)
-    f.none:SetPoint("TOPLEFT", 10, -68); f.none:SetPoint("RIGHT", -10, 0); f.none:SetJustifyH("LEFT")
+    f.none:SetPoint("TOPLEFT", 10, -76); f.none:SetPoint("RIGHT", -10, 0); f.none:SetJustifyH("LEFT")
     f.none:SetTextColor(.6, .6, .6)
     f.none:SetText("Nobody in chat has named this quest yet. Post below; new lines show up here as they come.")
 
-    local y = -70 - ROWS * ROW_H
+    local y = -78 - ROWS * ROW_H
     local h2 = f:CreateFontString(nil, "OVERLAY"); VQ:SetFont(h2, 11)
-    h2:SetPoint("TOPLEFT", 10, y); h2:SetTextColor(.53, .8, 1); h2:SetText("Your post (edit it, then Post)")
+    h2:SetPoint("TOPLEFT", 10, y); h2:SetTextColor(K.A[1], K.A[2], K.A[3]); h2:SetText("Your post (edit it, then Post)")
     f.count = f:CreateFontString(nil, "OVERLAY"); VQ:SetFont(f.count, 10)
     f.count:SetPoint("TOPRIGHT", -10, y); f.count:SetTextColor(.5, .5, .5)
 
     local box = CreateFrame("Frame", nil, f)
     box:SetPoint("TOPLEFT", 10, y - 16); box:SetPoint("RIGHT", f, "RIGHT", -10, 0); box:SetHeight(24)
-    PixelBox(box)
-    box:SetBackdropColor(0.05, 0.05, 0.07, 1); box:SetBackdropBorderColor(0.28, 0.28, 0.34, 1)
+    K.Box(box, K.FIELD, K.EDGE, 6)   -- the kit's input field
     local eb = CreateFrame("EditBox", nil, box)
     eb:SetPoint("TOPLEFT", 6, -2); eb:SetPoint("BOTTOMRIGHT", -6, 2)
     eb:SetAutoFocus(false); eb:SetMaxLetters(255)
@@ -481,7 +445,7 @@ local function Build()
     f.reset:SetPoint("LEFT", f.chan, "RIGHT", 6, 0)
     f.reset.tipTitle, f.reset.tipText = "Reset", "Back to the line VoidMap wrote."
     f.reset:SetScript("OnClick", function() if f.qid then edited[f.qid] = nil; eb:SetText(L:DefaultPost(f.qid)); eb:SetCursorPosition(0) end end)
-    f.post = flatButton(f, 80, 22, "Post")
+    f.post = flatButton(f, 80, 22, "Post", true)   -- the one main action here: gold
     f.post:SetPoint("TOPRIGHT", -10, by)
     f.post.tipTitle, f.post.tipText = "Post", "Sends the line above to the channel on the left. Nothing is sent before you click this."
     f.post:SetScript("OnClick", post)

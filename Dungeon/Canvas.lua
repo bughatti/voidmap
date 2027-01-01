@@ -424,28 +424,25 @@ local function fill(f, r, g, b, a, layer, sub)
     return t
 end
 
--- VoidMap's button look (dark box, cyan edge).
+-- VoidMap's button look: the kit's rounded pill (K.Box, K.ROW, icy rim; lit = K.SEL), as VoidMap's own UI.Button.
+-- (ns.Kit is looked up when a button is made: VoidKit.lua loads after this file)
 local function button(parent, label, onClick, tip)
+    local K = ns.Kit
     local b = CreateFrame("Button", nil, parent)
     b:SetHeight(20)
-    b.bg = fill(b, 0.10, 0.12, 0.15, 1)
-    b.bg:SetAllPoints()
-    local edges = {}
-    for i = 1, 4 do edges[i] = fill(b, A[1], A[2], A[3], 0.45, "BORDER") end
-    edges[1]:SetPoint("TOPLEFT"); edges[1]:SetPoint("TOPRIGHT"); edges[1]:SetHeight(1)
-    edges[2]:SetPoint("BOTTOMLEFT"); edges[2]:SetPoint("BOTTOMRIGHT"); edges[2]:SetHeight(1)
-    edges[3]:SetPoint("TOPLEFT"); edges[3]:SetPoint("BOTTOMLEFT"); edges[3]:SetWidth(1)
-    edges[4]:SetPoint("TOPRIGHT"); edges[4]:SetPoint("BOTTOMRIGHT"); edges[4]:SetWidth(1)
+    K.Box(b, K.ROW, { K.A[1], K.A[2], K.A[3], 0.45 }, 8)
+    local function paint(hover)
+        K.Recolor(b, b.selected and K.SEL or K.ROW, { K.A[1], K.A[2], K.A[3], (b.selected or hover) and 1 or 0.45 })
+    end
     b.text = text(b, 10)
     b.text:SetPoint("CENTER")
     function b:SetLabel(s) self.text:SetText(s); self:SetWidth(math.max(20, self.text:GetStringWidth() + 14)) end
     function b:SetSelected(on)
         self.selected = on
-        self.bg:SetColorTexture(on and A[1] * 0.3 or 0.10, on and A[2] * 0.3 or 0.12, on and A[3] * 0.3 or 0.15, 1)
-        for _, e in ipairs(edges) do e:SetColorTexture(A[1], A[2], A[3], on and 1 or 0.45) end
+        paint(false)
     end
     b:SetScript("OnEnter", function(self)
-        self.bg:SetColorTexture(0.18, 0.22, 0.28, 1)
+        paint(true)
         if tip then
             GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
             GameTooltip:SetText(tip[1], 1, 1, 1)
@@ -899,7 +896,7 @@ local function build()
     canvas:SetPoint("BOTTOMRIGHT", sc, "BOTTOMRIGHT")
     -- well above the world map's own buttons (other addons' map buttons, VoidQuest's arrow toggle)
     canvas:SetFrameLevel(sc:GetFrameLevel() + 100)
-    fill(canvas, 0.04, 0.04, 0.05, 1):SetAllPoints()
+    ns.Kit.Box(canvas, ns.Kit.PANEL, ns.Kit.EDGE, 10)   -- the map area: the kit's page panel (opaque: the world map under it is hidden)
     canvas:EnableMouse(true)          -- the world map underneath gets no clicks
     canvas:EnableMouseWheel(true)     -- and no zoom
     canvas:SetScript("OnMouseWheel", function() end)
@@ -934,13 +931,7 @@ local function build()
     inset:SetSize(INSET, INSET + 16)
     inset:SetPoint("BOTTOMRIGHT", -8, 18)
     inset:SetFrameLevel(canvas:GetFrameLevel() + 20)
-    fill(inset, 0.05, 0.05, 0.07, 0.92):SetAllPoints()
-    local ie = {}
-    for i = 1, 4 do ie[i] = fill(inset, A[1], A[2], A[3], 0.5, "BORDER") end
-    ie[1]:SetPoint("TOPLEFT"); ie[1]:SetPoint("TOPRIGHT"); ie[1]:SetHeight(1)
-    ie[2]:SetPoint("BOTTOMLEFT"); ie[2]:SetPoint("BOTTOMRIGHT"); ie[2]:SetHeight(1)
-    ie[3]:SetPoint("TOPLEFT"); ie[3]:SetPoint("BOTTOMLEFT"); ie[3]:SetWidth(1)
-    ie[4]:SetPoint("TOPRIGHT"); ie[4]:SetPoint("BOTTOMRIGHT"); ie[4]:SetWidth(1)
+    ns.Kit.Box(inset, ns.Kit.BG, { ns.Kit.A[1], ns.Kit.A[2], ns.Kit.A[3], 0.5 }, 8)   -- an inner box on the map (the kit)
     local il = text(inset, 10)
     il:SetPoint("TOPLEFT", 6, -4)
     il:SetTextColor(A[1], A[2], A[3])
@@ -950,7 +941,7 @@ local function build()
     tool = CreateFrame("Frame", nil, VM.toolbar)
     tool:SetAllPoints(VM.toolbar)
     tool:SetFrameLevel(VM.toolbar:GetFrameLevel() + 100)   -- over Blizzard's Pin / Filter buttons
-    fill(tool, 0.05, 0.05, 0.07, 1):SetAllPoints()
+    ns.Kit.Box(tool, ns.Kit.NAVY, { 0, 0, 0, 0 }, 2)   -- the window's navy, opaque: covers Blizzard's Pin / Filter buttons under it
     tool:EnableMouse(true)
     local back = button(tool, "< World map", function() J.forced = false; J:SetMode(false) end,
         { "Back to the world map", "Dungeon view off. It comes back when you open the map in a dungeon." })
@@ -1021,13 +1012,11 @@ end
 local box
 local BOX = 240
 local function boxBuild()
-    box = CreateFrame("Frame", "VoidDungeonRouteBox", UIParent, "BackdropTemplate")
+    box = CreateFrame("Frame", "VoidDungeonRouteBox", UIParent)
     box:SetSize(BOX + 8, BOX + 26)
     box:SetPoint("TOPRIGHT", Minimap, "BOTTOMRIGHT", 0, -40)
     box:SetFrameStrata("MEDIUM")
-    box:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
-    box:SetBackdropColor(0.03, 0.03, 0.05, 0.92)
-    box:SetBackdropBorderColor(A[1], A[2], A[3], 0.8)
+    ns.Kit.Popup(box)   -- the Void look: the kit's floating box
     box:EnableMouse(true)
     if ns.Move then ns.Move(box, { db = function() return VoidMapDungeonDB end, key = "routeBox" }) end
     box:SetScript("OnMouseUp", function(self, b) if b == "RightButton" then self.hiddenFor = J.inside; self:Hide() end end)
@@ -1340,20 +1329,14 @@ local function liveGoal(d, key, g)
 end
 
 local function liveBuild()
-    live = CreateFrame("Frame", "VoidMapLiveBox", UIParent, "BackdropTemplate")
+    live = CreateFrame("Frame", "VoidMapLiveBox", UIParent)
     local b = live
     b:SetSize(LIVE + 8, LIVE + 42)
     b:SetPoint("TOPRIGHT", Minimap, "BOTTOMRIGHT", 0, -40)
     b:SetFrameStrata("MEDIUM")
-    -- the Void look, from the kit (rounded navy, icy rim + glow; 12-28: one look in the kit, the live box too)
+    -- the Void look, from the kit: its floating box (12-28: one look in the kit, the live box too)
     local K = ns.Kit
-    if K and K.Box then
-        K.Box(b, K.BG, { K.A[1], K.A[2], K.A[3], 0.85 }, 12, true)
-    else
-        b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
-        b:SetBackdropColor(0.03, 0.03, 0.05, 0.92)
-        b:SetBackdropBorderColor(A[1], A[2], A[3], 0.8)
-    end
+    K.Popup(b, 12)
     b:EnableMouse(true)
     if ns.Move then ns.Move(b, { db = function() return VoidMapDungeonDB end, key = "liveBox" }) end
     b:SetScript("OnMouseUp", function(self, button)

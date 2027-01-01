@@ -1069,49 +1069,34 @@ local ROW_H, ROWS = 16, 22
 local win
 
 local function Build()
-    local f = CreateFrame("Frame", "VoidQuestForeverZone", UIParent, "BackdropTemplate")
+    local K = ns.Kit   -- VoidKit.lua loads after the quest files: read it when the window is first made
+    local f = CreateFrame("Frame", "VoidQuestForeverZone", UIParent)
     f:Hide()
-    f:SetSize(380, 74 + ROW_H * ROWS)
+    f:SetSize(380, 82 + ROW_H * ROWS)
     f:SetPoint("CENTER", 260, 40)
     f:SetFrameStrata("HIGH"); f:SetToplevel(true)
     f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
     ns.Move(f, { db = function() return VoidMapQuestDB end, key = "foreverZone" })   -- drag + kept after a restart (VoidMove.lua)
     f:SetClampedToScreen(true)
-    VQ:CreateBackdrop(f)
     tinsert(UISpecialFrames, "VoidQuestForeverZone")   -- Esc closes it
+    K.Window(f, {})   -- the kit's window: title bar (f.title, filled by F:Render) + close
 
-    f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    f.title:SetPoint("TOPLEFT", 10, -9); f.title:SetPoint("RIGHT", -30, 0); f.title:SetJustifyH("LEFT")
-    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton"); close:SetPoint("TOPRIGHT", 2, 2)
+    f.zoneBtn = K.Button(f, "Zone...", 90, function(b) F:ZoneMenu(b) end)
+    f.zoneBtn:SetHeight(20); f.zoneBtn:SetPoint("TOPLEFT", 8, -36)
+    f.hereBtn = K.Button(f, "Here", 70, function() F.zone = nil; F:Render() end)
+    f.hereBtn:SetHeight(20); f.hereBtn:SetPoint("LEFT", f.zoneBtn, "RIGHT", 4, 0)
 
-    f.zoneBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    f.zoneBtn:SetSize(90, 20); f.zoneBtn:SetPoint("TOPLEFT", 8, -28); f.zoneBtn:SetText("Zone...")
-    f.zoneBtn:SetScript("OnClick", function(b) F:ZoneMenu(b) end)
-    f.hereBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    f.hereBtn:SetSize(70, 20); f.hereBtn:SetPoint("LEFT", f.zoneBtn, "RIGHT", 4, 0); f.hereBtn:SetText("Here")
-    f.hereBtn:SetScript("OnClick", function() F.zone = nil; F:Render() end)
-
-    f.hideDone = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
-    f.hideDone:SetSize(22, 22); f.hideDone:SetPoint("LEFT", f.hereBtn, "RIGHT", 8, 0)
-    f.hideDone.label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.hideDone.label:SetPoint("LEFT", f.hideDone, "RIGHT", 0, 1); f.hideDone.label:SetText("Hide done & later")
-    f.hideDone:SetScript("OnClick", function(b) VQ:Set("foreverHideDone", b:GetChecked() and true or false); F:Render() end)
+    f.hideDone = K.Check(f, "Hide done & later", function(_, v) VQ:Set("foreverHideDone", v and true or false); F:Render() end)
+    f.hideDone:SetPoint("LEFT", f.hereBtn, "RIGHT", 10, 0)
 
     -- the whole Quest Book (QuestBook.lua): every zone, done / can do, search by reward
-    f.bookBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    f.bookBtn:SetSize(50, 20); f.bookBtn:SetPoint("TOPRIGHT", -8, -28); f.bookBtn:SetText("Book")
-    f.bookBtn:SetScript("OnClick", function() if VQ.Book then VQ.Book:Toggle() end end)
+    f.bookBtn = K.Button(f, "Book", 50, function() if VQ.Book then VQ.Book:Toggle() end end)
+    f.bookBtn:SetHeight(20); f.bookBtn:SetPoint("TOPRIGHT", -8, -36)
 
-    f.scroll = CreateFrame("ScrollFrame", nil, f, "FauxScrollFrameTemplate")
-    f.scroll:SetPoint("TOPLEFT", 8, -54); f.scroll:SetPoint("BOTTOMRIGHT", -28, 10)
-    f.scroll:SetScript("OnVerticalScroll", function(s, off) FauxScrollFrame_OnVerticalScroll(s, off, ROW_H, function() F:Render() end) end)
-
-    f.rows = {}
-    for i = 1, ROWS do
-        local row = CreateFrame("Button", nil, f)
-        row:SetSize(340, ROW_H)
-        row:SetPoint("TOPLEFT", 10, -54 - (i - 1) * ROW_H)
+    -- the list: the kit's list (rows by offset, wheel, a slim thumb; 2027-01-01, was Blizzard's faux scroll frame).
+    -- 340 px rows from x 10 (the list keeps 9 px on its right for the thumb)
+    f.list = K.List(f, ROW_H, function(row)
         row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
         row.text = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         row.text:SetPoint("LEFT", 2, 0); row.text:SetPoint("RIGHT", -60, 0); row.text:SetJustifyH("LEFT"); row.text:SetWordWrap(false)
@@ -1120,15 +1105,27 @@ local function Build()
         row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         row:SetScript("OnClick", function(s, button)
             if s.id then
-                if VoidMap and VoidMap.QuestClick then VoidMap.QuestClick(s.id, button, s:GetParent()) else F:Go(s.id) end
+                if VoidMap and VoidMap.QuestClick then VoidMap.QuestClick(s.id, button, f) else F:Go(s.id) end
             elseif s.vend and VoidGPS and VoidGPS.Goods then VoidGPS.Goods:GoVendor(s.vend.v, s.vend.name) end
         end)
         row:SetScript("OnEnter", function(s)
             if s.id then Tooltip(s, s.id) elseif s.vend then VendorTooltip(s, s.vend) end
         end)
         row:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        f.rows[i] = row
-    end
+    end, function(row, e)
+        row.id = e.id
+        row.vend = nil
+        local lv = e.level > 0 and ("[" .. e.level .. "] ") or ""
+        local tag = ""
+        for c in e.flags:gmatch("[dwDRP]") do tag = tag .. " |cff88ccff(" .. FLAG_TEXT[c] .. ")|r" end
+        local color = (e.status == "done" or e.status == "later") and "|cff777777"
+            or e.status == "log" and "|cffffd200" or "|cffffffff"
+        local star = e.important and VQ.Chains.STAR or ""
+        row.text:SetText(star .. color .. lv .. e.title .. "|r" .. tag)
+        row.right:SetText(e.status == "done" and "done" or e.status == "log" and "in log"
+            or e.status == "later" and "later" or e.spot and "|cff88ccffpin|r" or "")
+    end)
+    f.list:SetPoint("TOPLEFT", 10, -62); f.list:SetPoint("BOTTOMRIGHT", -21, 10)
     f:SetScript("OnShow", function() F:Render() end)
     return f
 end
@@ -1146,27 +1143,7 @@ function F:Render()
         if not (hide and (e.status == "done" or e.status == "later")) then list[#list + 1] = e end
     end
     win.title:SetText(("%s  |cffaaaaaa%d / %d done, %d starts known|r"):format(zone, done, #all, known))
-    FauxScrollFrame_Update(win.scroll, #list, ROWS, ROW_H)
-    local off = FauxScrollFrame_GetOffset(win.scroll)
-    for i, row in ipairs(win.rows) do
-        local e = list[off + i]
-        row.id = e and e.id
-        row.vend = nil
-        if e then
-            local lv = e.level > 0 and ("[" .. e.level .. "] ") or ""
-            local tag = ""
-            for c in e.flags:gmatch("[dwDRP]") do tag = tag .. " |cff88ccff(" .. FLAG_TEXT[c] .. ")|r" end
-            local color = (e.status == "done" or e.status == "later") and "|cff777777"
-                or e.status == "log" and "|cffffd200" or "|cffffffff"
-            local star = e.important and VQ.Chains.STAR or ""
-            row.text:SetText(star .. color .. lv .. e.title .. "|r" .. tag)
-            row.right:SetText(e.status == "done" and "done" or e.status == "log" and "in log"
-                or e.status == "later" and "later" or e.spot and "|cff88ccffpin|r" or "")
-            row:Show()
-        else
-            row:Hide()
-        end
-    end
+    win.list:SetData(list, true)   -- keeps the place (clamped) like the faux scroll did
 end
 
 function F:ZoneMenu(owner)

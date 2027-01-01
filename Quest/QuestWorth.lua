@@ -604,9 +604,9 @@ end
 local box
 local function Box()
     if box then return box end
-    box = CreateFrame("Frame", "VoidQuestWorthBox", QuestFrame or UIParent, "BackdropTemplate")
+    box = CreateFrame("Frame", "VoidQuestWorthBox", QuestFrame or UIParent)
     box:SetWidth(340)
-    VQ:CreateBackdrop(box, 0.92)
+    mapNS.Kit.Popup(box)   -- the kit's floating box (a helper beside the game's quest window)
     box:SetFrameStrata("HIGH")
     box.title = box:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     box.title:SetPoint("TOPLEFT", 10, -9)
