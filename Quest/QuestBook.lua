@@ -790,14 +790,15 @@ local function MakeRow(parent, i)
         end)
         row.items[k] = b
     end
-    row:SetScript("OnClick", function(s)
+    row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    row:SetScript("OnClick", function(s, button)
         if s.e and s.e.drop then
             local link = IsModifiedClick("CHATLINK") and ItemLinkOf(s.e.item)
             if link then ChatEdit_InsertLink(link) else B.GoDrop(s.e) end
         elseif s.e and s.e.vendor then
             if VoidGPS and VoidGPS.Goods then VoidGPS.Goods:GoVendor(s.e.v, s.e.name) end
         elseif s.e and s.e.id then
-            FZ():Go(s.e.id)
+            if VoidMap and VoidMap.QuestClick then VoidMap.QuestClick(s.e.id, button, s:GetParent()) else FZ():Go(s.e.id) end
         end
     end)
     row:SetScript("OnEnter", function(s)
@@ -814,7 +815,7 @@ local function MakeRow(parent, i)
             GameTooltip:SetOwner(s, "ANCHOR_RIGHT"); GameTooltip:SetItemByID(s.e.item)
             GameTooltip:AddLine(" ")
             GameTooltip:AddLine("Sold by " .. s.e.v.name, 0.6, 1, 0.6)
-            GameTooltip:AddLine("Click: the way to the vendor (VoidGPS)", 0.6, 0.6, 0.6)
+            GameTooltip:AddLine("Click: the way to the vendor (GPS)", 0.6, 0.6, 0.6)
             GameTooltip:Show()
         elseif FZ().QuestTooltip then
             FZ().QuestTooltip(s, s.e.id)
@@ -1357,6 +1358,5 @@ B.Hub = {
     KALIMDOR = KALIMDOR, EASTERN = EASTERN,
 }
 
-BINDING_HEADER_VOIDQUEST = BINDING_HEADER_VOIDQUEST or "VoidQuest"
-BINDING_NAME_VOIDQUEST_BOOK = "Open the Quest Book"
+BINDING_NAME_VOIDQUEST_BOOK = "Quest guide: open the Quest Book"
 function VoidQuest_ToggleBook() B:Toggle() end

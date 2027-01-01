@@ -360,9 +360,9 @@ local function CreateCheatFrame()
                 if tip then
                     SendChunked(ROLE_LABELS[role] .. ": " .. tip, channel)
                 end
-                print(C_CYAN .. "VoidCheatSheet:|r Shared to " .. channel)
+                print(C_CYAN .. "VoidMap:|r Shared to " .. channel)
             else
-                print(C_CYAN .. "VoidCheatSheet:|r Must be in a group to share.")
+                print(C_CYAN .. "VoidMap:|r Must be in a group to share.")
             end
         end
     end)
@@ -1619,7 +1619,7 @@ end)
 local function ShareBossToChat(boss)
     local channel = GetShareChannel()
     if not channel then
-        print(C_CYAN .. "VoidCheatSheet:|r Must be in a group to share.")
+        print(C_CYAN .. "VoidMap:|r Must be in a group to share.")
         return
     end
 
@@ -1638,7 +1638,7 @@ local function ShareBossToChat(boss)
         end
     end
 
-    print(C_CYAN .. "VoidCheatSheet:|r Shared " .. boss.name .. " to " .. channel)
+    print(C_CYAN .. "VoidMap:|r Shared " .. boss.name .. " to " .. channel)
 end
 
 ----------------------------------------------------------------------
@@ -1709,21 +1709,21 @@ SlashCmdList["VOIDCHEATSHEET"] = function(msg)
             tooltipFrame:ClearAllPoints()
             tooltipFrame:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -20, -200)
         end
-        print(C_CYAN .. "VoidCheatSheet|r position/size reset.")
+        print(C_CYAN .. "VoidMap|r cheat sheet position/size reset.")
         return
     end
 
     if msg == "popup on" then
         autoPopupEnabled = true
         VoidMapSheetsDB.autoPopup = true
-        print(C_CYAN .. "VoidCheatSheet:|r Auto-popup " .. C_GREEN .. "enabled|r")
+        print(C_CYAN .. "VoidMap:|r Auto-popup " .. C_GREEN .. "enabled|r")
         return
     end
 
     if msg == "popup off" then
         autoPopupEnabled = false
         VoidMapSheetsDB.autoPopup = false
-        print(C_CYAN .. "VoidCheatSheet:|r Auto-popup " .. C_RED .. "disabled|r")
+        print(C_CYAN .. "VoidMap:|r Auto-popup " .. C_RED .. "disabled|r")
         return
     end
 
@@ -1733,7 +1733,7 @@ SlashCmdList["VOIDCHEATSHEET"] = function(msg)
     if msg == "scan" then
         local mapID = C_Map.GetBestMapForUnit("player")
         local zoneName, instanceType, difficultyID, _, _, _, _, instanceID = GetInstanceInfo()
-        print(C_CYAN .. "VoidCheatSheet scan:|r")
+        print(C_CYAN .. "VoidMap cheat sheet scan:|r")
         print(("  Zone: %s  (mapID=%s, instanceType=%s, difficultyID=%s, instanceID=%s)"):format(
             tostring(zoneName), tostring(mapID), tostring(instanceType), tostring(difficultyID), tostring(instanceID)))
         local function sec(v) return issecretvalue and issecretvalue(v) end
@@ -1769,17 +1769,17 @@ SlashCmdList["VOIDCHEATSHEET"] = function(msg)
         local bossSearch = msg:sub(6)
         local boss = FindBoss(bossSearch)
         if not boss then
-            print(C_CYAN .. "VoidCheatSheet:|r Boss not found: " .. bossSearch)
+            print(C_CYAN .. "VoidMap:|r Boss not found: " .. bossSearch)
             return
         end
         local mapID = C_Map.GetBestMapForUnit("player")
         if not mapID then
-            print(C_RED .. "VoidCheatSheet:|r Can't get map ID.")
+            print(C_RED .. "VoidMap:|r Can't get map ID.")
             return
         end
         local pos = C_Map.GetPlayerMapPosition(mapID, "player")
         if not pos then
-            print(C_RED .. "VoidCheatSheet:|r Can't get position (not on a map).")
+            print(C_RED .. "VoidMap:|r Can't get position (not on a map).")
             return
         end
         local x, y = pos:GetXY()
@@ -1792,7 +1792,7 @@ SlashCmdList["VOIDCHEATSHEET"] = function(msg)
             y = y,
             instance = instanceName,
         }
-        print(C_GREEN .. "VoidCheatSheet:|r Marked " .. C_CYAN .. boss.name .. "|r at " .. format("%.1f, %.1f", x * 100, y * 100) .. " (map " .. mapID .. ", " .. (instanceName or "?") .. ")")
+        print(C_GREEN .. "VoidMap:|r Marked " .. C_CYAN .. boss.name .. "|r at " .. format("%.1f, %.1f", x * 100, y * 100) .. " (map " .. mapID .. ", " .. (instanceName or "?") .. ")")
         return
     end
 
@@ -1814,12 +1814,12 @@ SlashCmdList["VOIDCHEATSHEET"] = function(msg)
     if msg == "scan" then
         local mapID = C_Map.GetBestMapForUnit("player")
         if not mapID then
-            print(C_CYAN .. "VoidCheatSheet:|r Can't get map position.")
+            print(C_CYAN .. "VoidMap:|r Can't get map position.")
             return
         end
         local pos = C_Map.GetPlayerMapPosition(mapID, "player")
         if not pos then
-            print(C_CYAN .. "VoidCheatSheet:|r Can't get position on this map.")
+            print(C_CYAN .. "VoidMap:|r Can't get position on this map.")
             return
         end
         local px, py = pos:GetXY()
@@ -1848,7 +1848,7 @@ SlashCmdList["VOIDCHEATSHEET"] = function(msg)
         end
 
         if closest and closestDist < 0.15 then
-            print(C_CYAN .. "VoidCheatSheet:|r Nearest boss: " .. C_GREEN .. closestName .. "|r (" .. format("%.0f%%", closestDist * 100) .. " away)")
+            print(C_CYAN .. "VoidMap:|r Nearest boss: " .. C_GREEN .. closestName .. "|r (" .. format("%.0f%%", closestDist * 100) .. " away)")
             ShowTooltip(closest)
         else
             -- No proximity match — show instance guide instead
@@ -1856,12 +1856,12 @@ SlashCmdList["VOIDCHEATSHEET"] = function(msg)
             if instanceName then
                 local inst, instType = FindInstance(instanceName)
                 if inst then
-                    print(C_CYAN .. "VoidCheatSheet:|r No boss nearby (map " .. mapID .. "). Showing instance guide.")
+                    print(C_CYAN .. "VoidMap:|r No boss nearby (map " .. mapID .. "). Showing instance guide.")
                     ShowInstance(inst, instType)
                     return
                 end
             end
-            print(C_CYAN .. "VoidCheatSheet:|r No boss positions for this map (ID: " .. mapID .. "). Use /cs mark <boss> to save positions.")
+            print(C_CYAN .. "VoidMap:|r No boss positions for this map (ID: " .. mapID .. "). Use /cs mark <boss> to save positions.")
         end
         return
     end
@@ -1880,9 +1880,9 @@ SlashCmdList["VOIDCHEATSHEET"] = function(msg)
             count = count + 1
         end
         if count == 0 then
-            print(C_CYAN .. "VoidCheatSheet:|r No bosses marked killed this week.")
+            print(C_CYAN .. "VoidMap:|r No bosses marked killed this week.")
         else
-            print(C_CYAN .. "VoidCheatSheet:|r " .. count .. " boss(es) killed this week. " .. C_DIM .. "/cs unkill to clear.|r")
+            print(C_CYAN .. "VoidMap:|r " .. count .. " boss(es) killed this week. " .. C_DIM .. "/cs unkill to clear.|r")
         end
         return
     end
@@ -1890,7 +1890,7 @@ SlashCmdList["VOIDCHEATSHEET"] = function(msg)
     -- /cs unkill — clear all killed markers
     if msg == "unkill" or msg == "clearkilled" then
         CharDB().killed = {}
-        print(C_CYAN .. "VoidCheatSheet:|r Cleared all killed-boss markers.")
+        print(C_CYAN .. "VoidMap:|r Cleared all killed-boss markers.")
         return
     end
 
@@ -1900,9 +1900,9 @@ SlashCmdList["VOIDCHEATSHEET"] = function(msg)
         C_Timer.After(1, function()
             local ok, err = pcall(SyncKillsFromLockouts)
             if ok then
-                print(C_CYAN .. "VoidCheatSheet:|r Synced killed bosses from lockouts.")
+                print(C_CYAN .. "VoidMap:|r Synced killed bosses from lockouts.")
             else
-                print(C_RED .. "VoidCheatSheet sync error: " .. tostring(err) .. "|r")
+                print(C_RED .. "VoidMap cheat sheet sync error: " .. tostring(err) .. "|r")
             end
         end)
         return
@@ -1918,7 +1918,7 @@ SlashCmdList["VOIDCHEATSHEET"] = function(msg)
         if boss then
             ShareBossToChat(boss)
         else
-            print(C_CYAN .. "VoidCheatSheet:|r Share sends one boss. Open a boss first (e.g. /cs ulatek), then /cs share.")
+            print(C_CYAN .. "VoidMap:|r Share sends one boss. Open a boss first (e.g. /cs ulatek), then /cs share.")
         end
         return
     end
@@ -1935,7 +1935,7 @@ SlashCmdList["VOIDCHEATSHEET"] = function(msg)
     if boss then
         ShowBoss(boss)
     else
-        print(C_CYAN .. "VoidCheatSheet:|r Not found: " .. msg)
+        print(C_CYAN .. "VoidMap:|r Not found: " .. msg)
         print(C_DIM .. "Raids: /cs venomous, /cs voidspire, /cs dreamrift, /cs queldanas|r")
         if D.dungeons and #D.dungeons > 0 then
             local names = {}

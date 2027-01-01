@@ -50,10 +50,9 @@ ns.netOff = ns.dungeonOff and (ns.questOff ~= false) or false
 
 -- the marking keys are in VoidMap's Bindings.xml (a binding file can't be per game): name them on retail too
 if RETAIL then
-    BINDING_HEADER_VOIDMARK = "VoidMap: mark the pack (WoW Forever only, does nothing here)"
     for _, b in ipairs({ "VoidMarkButton", "VoidMarkHover", "VoidMarkApply", "VoidMarkBar1", "VoidMarkBar2", "VoidMarkBar3",
         "VoidMarkBar4", "VoidMarkBar5", "VoidMarkBar6", "VoidMarkBar7", "VoidMarkBar8", "VoidMarkBar9" }) do
-        _G["BINDING_NAME_CLICK " .. b .. ":LeftButton"] = b:gsub("^VoidMark", "") .. " (WoW Forever only)"
+        _G["BINDING_NAME_CLICK " .. b .. ":LeftButton"] = "Marking (WoW Forever only): " .. (b:gsub("^VoidMark", ""))
     end
     return
 end

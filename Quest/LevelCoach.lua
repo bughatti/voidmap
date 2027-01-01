@@ -267,7 +267,7 @@ function mod:Diagnose()
         if info and not info.isHeader then add("  %d %s", info.questID or 0, info.title or "?") end
     end
     VoidMapQuestCharDB.diag = out
-    VQ:ShowCopy("VoidQuest — stage diagnostic (saved; /reload so Claude can read it)", table.concat(out, "\n"))
+    VQ:ShowCopy("VoidMap — stage diagnostic (saved; /reload so Claude can read it)", table.concat(out, "\n"))
 end
 
 ----------------------------------------------------------------------

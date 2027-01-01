@@ -8,6 +8,11 @@
 -- from addon code (that path can taint the objective tracker's item buttons).
 --
 -- VoidMap.ShowQuest(questID): other addons (VoidQuest's right-click) open it.
+--
+-- 2027-01-01 (the user picked the "one quest list, one quest page" mockup): the ONE quest page. Any quest, in your log
+-- or not (WoW Forever / retail quest data): where it starts, what comes first, worth it or not, rewards, other VoidMap
+-- players on it here, and a gold "Show the way". Every quest row opens it (the Quest Book, the zone lists, the guide's
+-- right-click); right-click on a row still shows the way at once.
 ----------------------------------------------------------------------
 local _, ns = ...
 local M = ns.M
@@ -24,6 +29,11 @@ local function safe(fn, ...)
     if ok then return a, b, c, d, e end
 end
 local function secret(v) return issecretvalue and issecretvalue(v) end
+-- money as coins: the global GetCoinTextureString doesn't exist on WoW Forever (C_CurrencyInfo has it; Sol 01-01)
+local function coins(money)
+    local f = (C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString) or rawget(_G, "GetCoinTextureString") or rawget(_G, "GetMoneyString")
+    return f and safe(f, money) or nil
+end
 
 local function levelColor(level)
     local c = GetQuestDifficultyColor and GetQuestDifficultyColor(level or 0)
@@ -62,7 +72,7 @@ local function rewardsOf(id)
     local money = safe(GetQuestLogRewardMoney, id)
     local bits = {}
     if xp and not secret(xp) and xp > 0 then bits[#bits + 1] = ("%s XP"):format(BreakUpLargeNumbers and BreakUpLargeNumbers(xp) or xp) end
-    if money and not secret(money) and money > 0 and GetCoinTextureString then bits[#bits + 1] = GetCoinTextureString(money) end
+    if money and not secret(money) and money > 0 and coins(money) then bits[#bits + 1] = coins(money) end
     if #bits > 0 then out[#out + 1] = table.concat(bits, "    ") end
     local function items(count, info, label, kind)
         local n = safe(count, id) or 0
@@ -142,16 +152,31 @@ function P:Draw()
     P.n, y = 0, -2
     local idx = safe(C_QuestLog.GetLogIndexForQuestID, qid)
     local info = idx and safe(C_QuestLog.GetInfo, idx)
-    if not info then
-        add("This quest is no longer in your log.", 11, 0.7, 0.7, 0.75)
+    local VQ = rawget(_G, "VoidQuest")
+    local F = VQ and VQ.Forever
+    local fi = F and F.Info and safe(F.Info, F, qid)
+    if not info and not fi then
+        add("Nothing known about this quest yet.", 11, 0.7, 0.7, 0.75)
         child:SetHeight(-y + 4)
+        P:Buttons(false)
         return
     end
-    local r, g, b = levelColor(info.level)
-    add(info.title or "?", 14, r, g, b, 4, "OUTLINE")
+    local level = (info and info.level) or (F and safe(F.Level, F, qid)) or 0
+    local r, g, b = levelColor(level)
+    add((info and info.title) or fi.title or "?", 14, r, g, b, 4, "OUTLINE")
     local mapID = safe(GetQuestUiMapID, qid)
     local where = mapID and mapID > 0 and C_Map.GetMapInfo(mapID)
-    add(("Level %d%s"):format(info.level or 0, where and (" · " .. where.name) or ""), 10, 0.6, 0.6, 0.66, 12)
+    local zone = (where and where.name) or (fi and fi.zone)
+    local me = UnitLevel and UnitLevel("player") or 0
+    add(("%s%s%s"):format(level > 0 and ("Level " .. level) or "Level not known yet",
+        (level > 0 and me > 0) and (" · you are " .. me) or "", zone and (" · " .. zone) or ""), 10, 0.6, 0.6, 0.66, 6)
+    local status = info and (safe(C_QuestLog.IsComplete, qid) and "|cff73d973Ready to turn in|r" or "|cff8fd6ffIn your log|r")
+        or (F and safe(F.Status, F, qid) == "done" and "|cff8c8c9eDone|r") or nil
+    local from = F and F.FromText and safe(F.FromText, F, qid)
+    if status or from then
+        add(table.concat({ status or "", (status and from) and "  ·  " or "", from and ("|cffc2cfddStarts " .. from .. "|r") or "" }), 11, 0.85, 0.85, 0.88, 12)
+    end
+    if not info then P:DrawOpen(VQ, F, fi); return end
 
     head(safe(C_QuestLog.IsComplete, qid) and "Ready to turn in" or "Objectives")
     local desc, todo = safe(GetQuestLogQuestText, idx)
@@ -191,10 +216,81 @@ function P:Draw()
             end
         end
     end
+    P:Extras(VQ)
     child:SetHeight(-y + 8)
-    page.track:SetLabel(C_SuperTrack.GetSuperTrackedQuestID() == qid and "Tracking" or "Track")
-    page.track:SetSelected(C_SuperTrack.GetSuperTrackedQuestID() == qid)
-    page.share:SetShown(C_QuestLog.IsPushableQuest and safe(C_QuestLog.IsPushableQuest, qid) and IsInGroup() or false)
+    P:Buttons(true)
+end
+
+-- worth it or not (QuestWorth: the rest of the chain, reputation) and other VoidMap players on it here (GroupUp)
+function P:Extras(VQ)
+    local W = VQ and VQ.Worth
+    local wl = W and W.Lines and safe(W.Lines, W, qid)
+    if type(wl) == "table" and #wl > 0 then
+        head("Worth it?")
+        for _, l in ipairs(wl) do add(tostring(l), 11, 0.85, 0.85, 0.88, 3) end
+        y = y - 8
+    end
+    local G = VQ and VQ.GroupUp
+    local here = G and G.Here and safe(G.Here, G, qid) or 0
+    if type(here) == "number" and here > 0 then
+        add(("%d other VoidMap player%s here on this quest: Group up asks them."):format(here, here == 1 and "" or "s"), 11, 0.53, 0.8, 1, 10)
+    end
+end
+
+-- a quest you haven't taken: what it asks, what comes first, rewards (WoW Forever / retail quest data)
+function P:DrawOpen(VQ, F, fi)
+    local how = VQ and VQ.ForeverHow and VQ.ForeverHow[qid]
+    if type(how) == "table" and type(how.t) == "string" and how.t ~= "" then
+        head("What to do")
+        add(how.t, 11, 1, 1, 1, 12)
+    end
+    local steps = F and F.ChainSteps and safe(F.ChainSteps, F, qid)
+    if type(steps) == "table" and #steps > 0 then
+        head("First you have to do")
+        for _, l in ipairs(steps) do add(l, 11, 0.92, 0.92, 0.95, 3) end
+        y = y - 8
+    end
+    local bits = {}
+    local xp, money = tonumber(fi.xp), tonumber(fi.money)
+    if xp and xp > 0 then bits[#bits + 1] = ("%s XP"):format(BreakUpLargeNumbers and BreakUpLargeNumbers(xp) or xp) end
+    if money and money > 0 and coins(money) then bits[#bits + 1] = coins(money) end
+    local items = F.RewardText and safe(F.RewardText, F, qid)
+    if #bits > 0 or items then
+        head("Rewards")
+        if #bits > 0 then add(table.concat(bits, "    "), 11, 0.92, 0.92, 0.95, 4) end
+        if items then add(items, 11, 0.92, 0.92, 0.95, 4) end
+        y = y - 8
+    end
+    P:Extras(VQ)
+    child:SetHeight(-y + 8)
+    P:Buttons(false)
+end
+
+-- the buttons: Show the way always; Track, Share and Abandon for a quest in your log
+function P:Buttons(inLog)
+    page.way:Show()
+    page.track:SetShown(inLog)
+    page.abandon:SetShown(inLog)
+    if inLog then
+        page.track:SetLabel(C_SuperTrack.GetSuperTrackedQuestID() == qid and "Tracking" or "Track")
+        page.track:SetSelected(C_SuperTrack.GetSuperTrackedQuestID() == qid)
+    end
+    page.share:SetShown(inLog and C_QuestLog.IsPushableQuest and safe(C_QuestLog.IsPushableQuest, qid) and IsInGroup() or false)
+end
+
+-- show the way: the quest guide's own (the arrow to the objective, or to where the quest starts), else track it
+function P:Way()
+    if not qid then return end
+    local VQ = rawget(_G, "VoidQuest")
+    local F = VQ and VQ.Forever
+    if F and F.Go and F.Info and F:Info(qid) then
+        local ok, err = pcall(F.Go, F, qid)
+        if not ok then geterrorhandler()(err) end
+    elseif safe(C_QuestLog.GetLogIndexForQuestID, qid) then
+        if C_QuestLog.AddQuestWatch then C_QuestLog.AddQuestWatch(qid) end
+        C_SuperTrack.SetSuperTrackedQuestID(qid)
+    end
+    P:Render()
 end
 
 function P:Show(id)
@@ -209,17 +305,40 @@ end
 function P:Hide() if page then page:Hide() end end
 function P:Shown() return page and page:IsShown() end
 
--- Called by Quests.lua on layout: the page covers the quest list exactly.
+-- Called by Quests.lua on layout: the page covers the quest list exactly (only while it's on the map: opened over
+-- another list, P:ShowOver, it stays there).
 function P:Place(listPanel, shown)
-    if not page then return end
+    if not page or page:GetParent() ~= W then return end
     page:ClearAllPoints()
     page:SetAllPoints(listPanel)
     if not shown then page:Hide() end
 end
 
+-- Open over another list (the Quest Book, the zone lists, 2027-01-01): the page covers that list, where you clicked,
+-- and "< Back" returns to it; the world map isn't touched.
+function P:ShowOver(id, over)
+    if not (page and id and over and over.GetParent) then return false end
+    page:SetParent(over)   -- a child of the list it covers: closing that window (Esc) closes the page too (Astra 01-01)
+    page:SetFrameStrata(over:GetFrameStrata())
+    page:SetFrameLevel((over:GetFrameLevel() or 1) + 20)
+    page:ClearAllPoints()
+    page:SetAllPoints(over)
+    page.back:SetLabel("< Back")
+    return P:Show(id)
+end
+
 function M.ShowQuest(id)
     if not (id and page) then return false end
-    if not safe(C_QuestLog.GetLogIndexForQuestID, id) then return false end
+    if page:GetParent() ~= W then   -- back to its place beside the map (it may have been open over a list)
+        page:Hide()
+        page:SetParent(W)
+        page:SetFrameStrata(W:GetFrameStrata())
+        page:SetFrameLevel(W.ScrollContainer:GetFrameLevel() + 40)
+        page.back:SetLabel("< Quests")
+    end
+    local VQ = rawget(_G, "VoidQuest")
+    local F = VQ and VQ.Forever
+    if not safe(C_QuestLog.GetLogIndexForQuestID, id) and not (F and F.Info and safe(F.Info, F, id)) then return false end
     local c = M:Config()
     if not c.questPanel then c.questPanel = true end
     local mapID = safe(GetQuestUiMapID, id)
@@ -234,6 +353,20 @@ function M.ShowQuest(id)
     end
     if ns.Frame then ns.Frame:Layout() end
     return P:Show(id)
+end
+
+-- A quest row was clicked (the Quest Book, the zone lists, 2027-01-01): left = its page, right = show the way at once
+-- (the quest guide's Go: the arrow to the objective, or to where it starts). The page can't open (combat, no data):
+-- show the way instead.
+function M.QuestClick(id, button, over)
+    if not id then return end
+    local VQ = rawget(_G, "VoidQuest")
+    local F = VQ and VQ.Forever
+    if button ~= "RightButton" then
+        if over and P:ShowOver(id, over) then return end
+        if M.ShowQuest(id) then return end
+    end
+    if F and F.Go then F:Go(id) end
 end
 
 M:OnReady(function()
@@ -264,7 +397,14 @@ M:OnReady(function()
         self:SetVerticalScroll(math.max(0, math.min(max, self:GetVerticalScroll() - d * 40)))
     end)
 
-    -- bottom buttons
+    -- bottom buttons: the gold one is the action (the Void look: gold = your action)
+    local K = ns.Kit
+    if K and K.GoldButton then
+        page.way = K.GoldButton(page, "Show the way", 110, 22, function() P:Way() end)
+    else
+        page.way = U.Button(page, "Show the way", 100, 20, function() P:Way() end)
+    end
+    page.way:SetPoint("BOTTOMLEFT", 8, 8)
     page.track = U.Button(page, "Track", 70, 20, function()
         if not qid then return end
         if C_SuperTrack.GetSuperTrackedQuestID() == qid then
@@ -275,7 +415,7 @@ M:OnReady(function()
         end
         P:Render()
     end, { "Track", "The arrow points at this quest. Click again to stop." })
-    page.track:SetPoint("BOTTOMLEFT", 8, 8)
+    page.track:SetPoint("LEFT", page.way, "RIGHT", 6, 0)
     page.share = U.Button(page, "Share", 60, 20, function()
         if not qid then return end
         if InCombatLockdown() then M:Print("You can share quests after the fight."); return end
@@ -315,7 +455,9 @@ M:OnReady(function()
         if not page:IsShown() then return end
         -- the quest left the log (abandoned, turned in): back to the list, like Blizzard's own
         -- details panel (QuestMapFrame_ReturnFromQuestDetails)
-        if qid and not safe(C_QuestLog.GetLogIndexForQuestID, qid) then
+        local VQ = rawget(_G, "VoidQuest")
+        local F = VQ and VQ.Forever
+        if qid and not safe(C_QuestLog.GetLogIndexForQuestID, qid) and not (F and F.Info and safe(F.Info, F, qid)) then
             qid = nil
             P:Hide()
             if ns.QuestList and ns.QuestList.Refresh then ns.QuestList:Refresh() end

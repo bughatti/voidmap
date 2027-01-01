@@ -336,7 +336,7 @@ function Route:Go(t, opts)
         local GPS = _G.VoidGPS
         if not hop and not opts.noGPS and GPS and GPS.RouteTo and (select(4, GetBuildInfo()) or 0) < 100000   -- Forever only (Sol); noGPS: VoidMap Way.lua already tried it
            and GPS:RouteTo({ name = t.name or "target", sub = t.zone, map = t.map, x = t.x, y = t.y }) then
-            if say then say(("%s is in another part of the world: VoidGPS shows the way."):format(t.name or "That")) end
+            if say then say(("%s is in another part of the world: the GPS shows the way."):format(t.name or "That")) end
             return true
         end
     end

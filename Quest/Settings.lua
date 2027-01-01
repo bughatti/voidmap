@@ -24,7 +24,7 @@ VQ.SettingsDefaults = {
     panelWidth = 300,    -- guide-panel width (drag the corner grip)
     -- general
     minimapShow = true, announceActions = false, blizzTracker = true,
-    share = true,   -- WoW Forever: share quest-giver spots with other VoidQuest players (ForeverShare.lua)
+    share = true,   -- WoW Forever: share quest-giver spots with other VoidMap players (ForeverShare.lua)
     mobLoot = true, -- "Loot: yours / someone else's" on mob tooltips (MobLoot.lua)
     mobAtlas = true, -- WoW Forever: record every mob seen and killed (MobAtlas.lua, /vq atlas)
     -- WoW Forever group-up (GroupUp.lua) and LFG for elite quests (QuestLFG.lua): on unless turned
@@ -198,12 +198,12 @@ function mod:EnsurePanel()
     VQ:CreateBackdrop(f, 0.96)
 
     local title = f:CreateFontString(nil, "OVERLAY"); VQ:SetFont(title, 15, "OUTLINE")
-    title:SetPoint("TOP", 0, -10); title:SetText("|cff8fd6ffVoidQuest|r Settings")
+    title:SetPoint("TOP", 0, -10); title:SetText("|cff8fd6ffVoidMap|r quest guide settings")
     local close = CreateFrame("Button", nil, f, "UIPanelCloseButton"); close:SetPoint("TOPRIGHT", 2, 2)
 
     local x, y = 16, -42
     header(f, x, y, "Hands-free (auto)"); y = y - 24
-    makeCheck(f, x, y, "Master hands-free", "auto", "Turn all auto actions on/off. When off, VoidQuest only guides -- you accept/turn in yourself."); y = y - 24
+    makeCheck(f, x, y, "Master hands-free", "auto", "Turn all auto actions on/off. When off, the quest guide only guides -- you accept/turn in yourself."); y = y - 24
     makeCheck(f, x + 16, y, "Auto-accept quests", "autoAccept"); y = y - 24
     makeCheck(f, x + 16, y, "Auto turn-in quests", "autoTurnIn"); y = y - 24
     makeCheck(f, x + 16, y, "Auto-claim single rewards", "autoReward", "Automatically take the reward when there's only one. Choice rewards always pause below."); y = y - 24
@@ -246,13 +246,12 @@ function mod:EnsurePanel()
     makeSlider(f, x, y, 210, "Height", "panelHeight", 120, 800, 10, true); y = y - 44
 
     header(f, x, y, "General"); y = y - 24
-    makeCheck(f, x, y, "Show minimap button", "minimapShow"); y = y - 24
     makeCheck(f, x, y, "Show quest levels", "questLevels", "Puts the quest's level in front of its name on the panel's quest lines: [30], [30D] for a dungeon quest, [30R] raid, [30+] elite."); y = y - 24
-    makeCheck(f, x, y, "Announce auto-actions in chat", "announceActions", "Print a line each time VoidQuest auto-accepts or turns in a quest."); y = y - 24
+    makeCheck(f, x, y, "Announce auto-actions in chat", "announceActions", "Print a line each time the quest guide auto-accepts or turns in a quest."); y = y - 24
     if VQ.Share then
-        makeCheck(f, x, y, "Share quest givers with other players", "share", "WoW Forever has no quest markers on the map. When you find a quest giver, VoidQuest tells a few other VoidQuest players online where it is (by hidden addon whisper), and learns the ones they find. Sent: the quest, the NPC and its spot. Like any whisper, the players who get it can see which character sent it, so your finds go out only after you've left that map (or 10-20 minutes later), never live. A spot is used once two players agree on it."); y = y - 24
-        makeCheck(f, x, y, "Let VoidQuest players on your quest ask you to group", "groupAsks", "Another VoidQuest player in your zone on the same quest can Ctrl-click it to ask you to group, and you count toward the grey players-here number on their quest lines (only VoidQuest players in your zone see which quests you have, never your name): you get a pop-up with their name, level and class, and Accept or No thanks. Accept takes their invite. No thanks (or no answer in 5 minutes) means you are never asked about that quest again. You are only asked when you are solo, out of combat and outside instances, at most once every 3 minutes."); y = y - 24
-        makeCheck(f, x, y, "Say when VoidQuest players here share your quests", "groupArrival", "Arriving in a zone, one chat line when other VoidQuest players there are on your quests (\"3 VoidQuest players in The Barrens are on 2 of your quests\"), at most once per zone every 30 minutes. The numbers stay on the quest lines either way."); y = y - 24
+        makeCheck(f, x, y, "Share quest givers with other players", "share", "WoW Forever has no quest markers on the map. When you find a quest giver, VoidMap tells a few other VoidMap players online where it is (by hidden addon whisper), and learns the ones they find. Sent: the quest, the NPC and its spot. Like any whisper, the players who get it can see which character sent it, so your finds go out only after you've left that map (or 10-20 minutes later), never live. A spot is used once two players agree on it."); y = y - 24
+        makeCheck(f, x, y, "Let VoidMap players on your quest ask you to group", "groupAsks", "Another VoidMap player in your zone on the same quest can Ctrl-click it to ask you to group, and you count toward the grey players-here number on their quest lines (only VoidMap players in your zone see which quests you have, never your name): you get a pop-up with their name, level and class, and Accept or No thanks. Accept takes their invite. No thanks (or no answer in 5 minutes) means you are never asked about that quest again. You are only asked when you are solo, out of combat and outside instances, at most once every 3 minutes."); y = y - 24
+        makeCheck(f, x, y, "Say when VoidMap players here share your quests", "groupArrival", "Arriving in a zone, one chat line when other VoidMap players there are on your quests (\"3 VoidMap players in The Barrens are on 2 of your quests\"), at most once per zone every 30 minutes. The numbers stay on the quest lines either way."); y = y - 24
         makeCheck(f, x, y, "Say when someone in chat is on your elite quests", "questLfgAlert", "When a chat line names one of your elite quests (or the elite it asks you to kill), one chat line with their name to click and whisper. At most once per player and quest every 10 minutes. The LFG badge on the quest line lists them either way."); y = y - 24
         f:SetHeight(946)
         -- "Help others change layer": ONE switch for every Void addon (LayerHelp.lua); the hub has the same one

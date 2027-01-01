@@ -1920,7 +1920,7 @@ function Share:Stats()
     local players = self.heardFromN
     local why = blockReason()
     if why then VQ:Print("|cffff5555" .. why .. "|r") end
-    VQ:Print(("%d other VoidQuest player%s online. Shared quest givers: %d quest%s heard about, %d confirmed by 2+ players. This session: %d message%s from %d player%s."):format(
+    VQ:Print(("%d other VoidMap player%s online. Shared quest givers: %d quest%s heard about, %d confirmed by 2+ players. This session: %d message%s from %d player%s."):format(
         #roster, #roster == 1 and "" or "s",
         quests, quests == 1 and "" or "s", confirmed, self.heardMsgs, self.heardMsgs == 1 and "" or "s",
         players, players == 1 and "" or "s"))

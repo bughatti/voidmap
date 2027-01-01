@@ -358,7 +358,7 @@ local function effort(a, me)
         return { hours = left / 1500, why = ("%d reputation to exalted"):format(left), tags = "PvP" }
     end
     -- these have no measurable steps of ours: a fixed rough guide
-    if a.name == "Explorer" then return { hours = 20, why = "every zone's areas discovered (VoidQuest's Explore view shows what's left)", tags = "travel" } end
+    if a.name == "Explorer" then return { hours = 20, why = "every zone's areas discovered (VoidMap's Explore view shows what's left)", tags = "travel" } end
     if a.name:find("Valthalak") then return { hours = 20, why = "the dungeon-set questline from An Earnest Proposition", tags = "group" } end
     -- raids: the bosses still to kill (a raid group either way)
     if a.cat == "Raids" or a.desc:find("^Defeat") then

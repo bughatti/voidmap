@@ -1156,7 +1156,7 @@ local function makeWidget(parent, width, listParent)
     hint:SetFont(FONT, 10, "")
     hint:SetPoint("LEFT", 20, 0)
     hint:SetTextColor(0.5, 0.5, 0.56)
-    hint:SetText("GPS: where to? (name, service, zone)")
+    hint:SetText("Search: people, places, quests, items")   -- the one VoidMap search (2027-01-01, the user's pick)
     w.eb = eb
 
     -- "Rares" toggle: the any-rare alert (Hunt.lua) on or off. The host anchors it.
@@ -1227,7 +1227,7 @@ local function makeWidget(parent, width, listParent)
         r.sub:SetJustifyH("LEFT")
         r.sub:SetWordWrap(false)
         r.sub:SetTextColor(0.6, 0.6, 0.66)
-        r:SetScript("OnEnter", function() w.sel = i; w:Paint() end)
+        r:SetScript("OnEnter", function() if w.results[i] and not w.results[i].header then w.sel = i; w:Paint() end end)
         r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         r:SetScript("OnClick", function(_, b) w:Choose(i, true, b == "RightButton") end)
         w.rows[i] = r
@@ -1238,13 +1238,43 @@ local function makeWidget(parent, width, listParent)
         for i, r in ipairs(self.rows) do r.hl:SetShown(i == self.sel and self.results[i] ~= nil) end
     end
 
+    -- the one search (2027-01-01, the user picked the mockup): the same results, grouped under People and places, Quests
+    -- and Items when more than one kind came back. A header row can't be picked: the arrows, Tab and Enter skip it.
+    local GROUP = { quest = 2, item = 3, reward = 3, drop = 3 }
+    local GROUP_NAME = { "People and places", "Quests", "Items" }
+    local function grouped(res, text)
+        if text == "" or #res == 0 then return res end
+        local b = { {}, {}, {} }
+        for _, e in ipairs(res) do local g = GROUP[e.kind] or 1; b[g][#b[g] + 1] = e end
+        local kinds = (#b[1] > 0 and 1 or 0) + (#b[2] > 0 and 1 or 0) + (#b[3] > 0 and 1 or 0)
+        if kinds < 2 then return res end
+        local out = {}
+        for g = 1, 3 do
+            if #b[g] > 0 then
+                out[#out + 1] = { header = GROUP_NAME[g] }
+                for _, e in ipairs(b[g]) do out[#out + 1] = e end
+            end
+        end
+        return out
+    end
+    local function firstPick(res, from, step)
+        local i = from
+        while res[i] and res[i].header do i = i + (step or 1) end
+        return res[i] and i or nil
+    end
+    w.FirstPick = firstPick
+
     function w:Update()
-        local res = S:Find(eb:GetText())
+        local res = grouped(S:Find(eb:GetText()), eb:GetText())
         self.results = res
-        self.sel = 1
-        for i = 1, MAX do
+        self.sel = firstPick(res, 1) or 1
+        for i = 1, math.max(MAX, #res, #self.rows) do   -- (rows a longer grouped list made are hidden again: Sol 01-01)
             local r, e = row(i), res[i]
-            if e then
+            if e and e.header then
+                r.name:SetText("|cff8fd6ff" .. e.header:upper() .. "|r")
+                r.sub:SetText("")
+                r:Show()
+            elseif e then
                 local where = e.map and Geo.MapName(e.map) or nil
                 local bits = {}
                 if e.sub and e.sub ~= "" then bits[#bits + 1] = e.sub end
@@ -1274,9 +1304,15 @@ local function makeWidget(parent, width, listParent)
             return
         end
         local e = self.results[i]
+        if not e or e.header then return end
         eb:ClearFocus()
         list:Hide()
-        S:Pick(e, now)
+        -- a quest: its page (the one quest page, 01-01); right-click still shows the way at once
+        if e.kind == "quest" and e.qid and not now and VoidMap and VoidMap.QuestClick then
+            VoidMap.QuestClick(e.qid, "LeftButton")
+        else
+            S:Pick(e, now)
+        end
         if self.onChosen then self.onChosen() end
     end
 
@@ -1305,11 +1341,17 @@ local function makeWidget(parent, width, listParent)
     eb:SetScript("OnEnterPressed", function() flush(); w:Choose(w.sel) end)
     eb:SetScript("OnArrowPressed", function(_, key)
         flush()
-        if key == "DOWN" then w.sel = math.min(#w.results, w.sel + 1)
-        elseif key == "UP" then w.sel = math.max(1, w.sel - 1) end
+        if key == "DOWN" then w.sel = firstPick(w.results, math.min(#w.results, w.sel + 1)) or w.sel
+        elseif key == "UP" then w.sel = firstPick(w.results, math.max(1, w.sel - 1), -1) or w.sel end
         w:Paint()
     end)
-    eb:SetScript("OnTabPressed", function() flush(); w.sel = (w.sel % math.max(1, #w.results)) + 1; w:Paint() end)
+    eb:SetScript("OnTabPressed", function()
+        flush()
+        local n = math.max(1, #w.results)
+        local nxt = (w.sel % n) + 1
+        w.sel = firstPick(w.results, nxt) or firstPick(w.results, 1) or 1
+        w:Paint()
+    end)
     widgets[#widgets + 1] = w
     return w
 end

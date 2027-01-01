@@ -90,4 +90,5 @@ end
 -- the map itself (second on the rail, after Now): clicking it swaps this window for the game's map at the same spot
 -- (Window\Main.lua M:ShowMapTab: one window with the map)
 M:AddTab({ key = "mapview", label = "Map", icon = "Interface\\Icons\\INV_Misc_Map_01", switch = function() return M:ShowMapTab() end })
-M:AddTab({ key = "home", label = "Home", icon = "Interface\\Icons\\INV_Misc_Gear_01", build = build, hub = true })
+M.BuildParts = build   -- the Settings home's Parts section (PartTabs.lua, 2027-01-01)
+M:AddTab({ key = "home", label = "Home", icon = "Interface\\Icons\\INV_Misc_Gear_01", build = build, hub = true, rail = false })

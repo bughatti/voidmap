@@ -81,10 +81,9 @@ SlashCmdList.VOIDGPS = function(msg)
     end
 end
 
-BINDING_HEADER_VOIDGPS = "VoidMap: GPS"
-BINDING_NAME_VOIDGPS_SEARCH = "Search for a place"
-BINDING_NAME_VOIDGPS_STOP = "Stop the route"
-_G["BINDING_NAME_CLICK VoidGPSTargetButton:LeftButton"] = "Target the NPC you're heading to"
+BINDING_NAME_VOIDGPS_SEARCH = "GPS: search for a place"
+BINDING_NAME_VOIDGPS_STOP = "GPS: stop the route"
+_G["BINDING_NAME_CLICK VoidGPSTargetButton:LeftButton"] = "GPS: target the NPC you're heading to"
 function VoidGPS_BindSearch() if ns.Search then ns.Search:Open() end end
 function VoidGPS_BindStop() if ns.Guide then ns.Guide:Stop("stopped") end end
 

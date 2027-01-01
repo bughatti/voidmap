@@ -184,7 +184,7 @@ M:AddTab({ key = "quest", label = "Quests", icon = "Interface\\Icons\\INV_Misc_B
         -- Forever: the gear opens the quest settings in place (the guide box switch is on Now's quick switches).
         -- Retail: its front door keeps the guide box button.
         local actions = FOREVER and hubSections("VoidQuest") and { { icon = "Interface\\Buttons\\UI-OptionsButton", w = 30,
-            fn = function(P) if P.pick then P.pick("settings") end end, tip = "Quest settings" } }
+            fn = function() M:OpenSettings("quest") end, tip = "Quest settings (in VoidMap's Settings)" } }
             or { { label = "Guide box", w = 110, fn = guideBox, tip = "Show or hide the guide box with your next step (also /vq)." } }
         return SubTabs(host, "quest", questSubs, actions)
     end })
@@ -214,20 +214,27 @@ local function gpsSettings(h)
 end
 
 local function gpsSubs()
-    return hubSections("VoidGPS") or {
+    local hub = hubSections("VoidGPS")
+    if hub then   -- its Settings live in VoidMap's Settings home now (01-01): the gear opens them there
+        local out = {}
+        for _, s in ipairs(hub) do out[#out + 1] = { key = s.key, label = s.label, build = s.build, hidden = s.key == "settings" } end
+        return out
+    end
+    return {
         { key = "search", label = "Search", build = function(h)
             return FrontDoor(h, "GPS", "Type a place, an NPC, a service or a party member: a route there along walked paths, flight paths, boats and zeppelins.", {
                 { label = "Open the search box", fn = searchBox, tip = "Also /gps, or its key in Key Bindings." },
             })
         end },
-        { key = "settings", label = "Settings", build = gpsSettings },
+        { key = "settings", label = "Settings", build = gpsSettings, hidden = true },   -- (in the Settings home since 01-01)
     }
 end
 
 M:AddTab({ key = "gps", label = "GPS", icon = "Interface\\Icons\\INV_Misc_Spyglass_03",
     available = function() return running("gps") and GS() ~= nil end,
     build = function(host)
-        return SubTabs(host, "gps", gpsSubs, { { label = "Search box", w = 110, fn = searchBox, tip = "The GPS search box (also /gps)." } })
+        return SubTabs(host, "gps", gpsSubs, { { label = "Search box", w = 110, fn = searchBox, tip = "The GPS search box (also /gps)." },
+            { icon = "Interface\\Buttons\\UI-OptionsButton", w = 30, fn = function() M:OpenSettings("gps") end, tip = "GPS settings (in VoidMap's Settings)" } })
     end })
 
 ----------------------------------------------------------------------
@@ -261,3 +268,134 @@ M:AddTab({ key = "dungeon", label = "Dungeons", icon = "Interface\\Icons\\INV_Mi
         local actions = not hubSections("VoidDungeon") and { { label = "Dungeon map", w = 120, fn = openDungeonMap, tip = "The world map in dungeon-guide mode." } } or nil
         return SubTabs(host, "dungeon", dungeonSubs, actions)
     end })
+
+----------------------------------------------------------------------
+-- Settings: the one settings home (2027-01-01, the user picked the mockup). One list on the left (Parts, World map,
+-- Quest guide, GPS, Dungeon guide, Cheat sheets on retail, Minimap and keys), that part's switches on the right. Each
+-- section is the page that already existed (Home's parts, the Map settings tab, the hub's quest and GPS settings), so
+-- nothing is drawn twice; a part that doesn't run this session has no section.
+----------------------------------------------------------------------
+local function hubSection(page, key)
+    for _, s in ipairs(hubSections(page) or {}) do if s.key == key then return s end end
+end
+
+local function dungeonSettings(h)
+    local items = {}
+    for _, t in ipairs(rawget(_G, "VoidHubToggles") or {}) do
+        if type(t.id) == "string" and t.id:find("^VoidDungeon%.") and t.get and t.set then
+            items[#items + 1] = { "check", t.label, t.get, t.set, t.tip }
+        end
+    end
+    if #items == 0 then items[1] = { "note", "The dungeon guide has no switches on this game." } end
+    items[#items + 1] = { "note", "Settings are per character." }
+    return K.SettingsPage(h, { { title = "Dungeon guide", items = items } }, 420)
+end
+
+local function sheetsSettings(h)
+    local function db() return rawget(_G, "VoidMapSheetsDB") or {} end
+    return K.SettingsPage(h, { { title = "Cheat sheets", items = {
+        { "check", "Pop up the boss's sheet on pull", function() return db().autoPopup ~= false end,
+          function(on) local f = SlashCmdList and SlashCmdList.VOIDCHEATSHEET; if f then f(on and "popup on" or "popup off") end end,
+          "In raids, the Mythic+ pool and delves: the boss's cheat sheet opens when the fight starts." },
+        { "note", "/cs opens a sheet by name any time." },
+    } } }, 420)
+end
+
+local function minimapKeys(h)
+    return K.SettingsPage(h, {
+        { title = "Minimap", items = {
+            { "check", "The Void hub button on the minimap", function() return not _G.VoidHub_ButtonShown or _G.VoidHub_ButtonShown() end,
+              function(on) if _G.VoidHub_SetButtonShown then _G.VoidHub_SetButtonShown(on) end end,
+              "The round Void button: every Void addon by name. Alt + click on it hides it too." },
+        } },
+        { title = "Keys and commands", items = {
+            { "note", "Keys: Esc > Options > Key Bindings > AddOns > VoidMap (quest guide, GPS, marking).", h = 34 },
+            { "note", "/vmap opens this window; /vmap help lists the commands of every part.", h = 34 },
+        } },
+    }, 420)
+end
+
+local function settingsSections()
+    local out = { { key = "parts", label = "Parts", build = function(h) return M.BuildParts(h) end } }
+    if M.BuildMapSettings and M.Hub then out[#out + 1] = { key = "map", label = "World map", build = function(h) return M.BuildMapSettings(h) end } end
+    if running("quest") and VQ() then
+        local hs = hubSection("VoidQuest", "settings")
+        out[#out + 1] = { key = "quest", label = "Quest guide", build = hs and hs.build or function(h)
+            return FrontDoor(h, "Quest guide", "Hands-free accept and turn-in, how much the guide shows, the arrow, the panel.", {
+                { label = "Quest settings", fn = questSettings, tip = "Its settings box." },
+                { label = "Show / hide the guide box", fn = guideBox, tip = "The box with your next step (also /vq)." },
+            })
+        end }
+    end
+    if running("gps") and GS() then
+        local hs = hubSection("VoidGPS", "settings")
+        out[#out + 1] = { key = "gps", label = "GPS", build = hs and hs.build or gpsSettings }
+    end
+    if running("dungeon") then out[#out + 1] = { key = "dungeon", label = "Dungeon guide", build = dungeonSettings } end
+    if rawget(_G, "VoidCheatSheet_Toggle") and not ns.oldSheets then out[#out + 1] = { key = "sheets", label = "Cheat sheets", build = sheetsSettings } end
+    out[#out + 1] = { key = "keys", label = "Minimap and keys", build = minimapKeys }
+    return out
+end
+
+local NAV_W = 170
+local function SettingsHome(host)
+    local P = CreateFrame("Frame", nil, host)
+    P:SetAllPoints()
+    local content = CreateFrame("Frame", nil, P)
+    content:SetPoint("TOPLEFT", NAV_W + 12, 0); content:SetPoint("BOTTOMRIGHT")
+    local line = P:CreateTexture(nil, "ARTWORK"); line:SetTexture("Interface\\Buttons\\WHITE8X8")
+    line:SetVertexColor(K.EDGE[1], K.EDGE[2], K.EDGE[3], 0.6); line:SetWidth(1)
+    line:SetPoint("TOPLEFT", NAV_W + 6, -8); line:SetPoint("BOTTOMLEFT", NAV_W + 6, 8)
+    local foot = K.Text(P, "GameFontDisableSmall", "Settings are per character.")
+    foot:SetPoint("BOTTOMLEFT", 12, 12); foot:SetWidth(NAV_W - 16); foot:SetJustifyH("LEFT")
+    P.tabs, P.panels = {}, {}
+    local list = {}
+    local function pick(key)
+        local s
+        for _, x in ipairs(list) do if x.key == key then s = x end end
+        s = s or list[1]
+        if not s then return end
+        VoidMapCharDB = type(VoidMapCharDB) == "table" and VoidMapCharDB or {}
+        VoidMapCharDB.settingsSection = s.key
+        for k, p in pairs(P.panels) do if k ~= s.key then p:Hide() end end
+        local p = P.panels[s.key]
+        if not p then
+            p = s.build(content)
+            p:Hide()
+            P.panels[s.key] = p
+        end
+        p:Show()
+        for _, t in ipairs(P.tabs) do if t:IsShown() then t:Set(t.label, nil, t.key == s.key); t:SetWidth(NAV_W - 14) end end
+    end
+    P.pick = pick
+    P:SetScript("OnShow", function()
+        list = settingsSections()
+        for i, s in ipairs(list) do
+            local t = P.tabs[i]
+            if not t then
+                t = K.Tab(P, 30)
+                t:SetScript("OnClick", function(self) pick(self.key) end)
+                P.tabs[i] = t
+            end
+            t.key, t.label = s.key, s.label
+            t:ClearAllPoints(); t:SetPoint("TOPLEFT", 10, -12 - (i - 1) * 36)
+            t:Set(s.label, nil, false); t:SetWidth(NAV_W - 14)   -- (Set sizes a tab to its label: a list keeps one width)
+            t:Show()
+        end
+        for i = #list + 1, #P.tabs do P.tabs[i]:Hide() end
+        local want = M.settingsPick or (type(VoidMapCharDB) == "table" and VoidMapCharDB.settingsSection)
+        M.settingsPick = nil
+        pick(want)
+    end)
+    M.SettingsPanel = P
+    return P
+end
+
+-- open the Settings home at one section ("parts", "map", "quest", "gps", "dungeon", "sheets", "keys")
+function M:OpenSettings(section)
+    M.settingsPick = section
+    if M.SettingsPanel and M.SettingsPanel:IsVisible() then M.SettingsPanel.pick(section); M.settingsPick = nil; return end
+    M:OpenWindow("settings")
+end
+
+M:AddTab({ key = "settings", label = "Settings", icon = "Interface\\Icons\\INV_Misc_Gear_01", build = SettingsHome })

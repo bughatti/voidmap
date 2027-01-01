@@ -709,12 +709,12 @@ local function ShowBox()
     b:ClearAllPoints()
     b:SetPoint("TOPLEFT", QuestFrame, "TOPRIGHT", 4, -2)
     if good then
-        b.title:SetText("|cff8fd6ffVoidQuest:|r |cff3ddc84worth it for you|r")
+        b.title:SetText("|cff8fd6ffVoidMap:|r |cff3ddc84worth it for you|r")
     elseif pending then
         -- item data still on its way: no verdict yet (refreshed when it arrives)
-        b.title:SetText("|cff8fd6ffVoidQuest:|r |cffbbbbbbchecking the rewards...|r")
+        b.title:SetText("|cff8fd6ffVoidMap:|r |cffbbbbbbchecking the rewards...|r")
     else
-        b.title:SetText("|cff8fd6ffVoidQuest:|r |cffbbbbbbnothing lasting for you|r")
+        b.title:SetText("|cff8fd6ffVoidMap:|r |cffbbbbbbnothing lasting for you|r")
     end
     local body = {}
     -- first: dungeon / raid / elite / regular

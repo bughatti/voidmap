@@ -266,7 +266,7 @@ end)
 -- /vq atlas: what's recorded, this map's mobs, and your kills
 function A:Report()
     local db = DB()
-    local p = "|cff8fd6ffVoidQuest|r "
+    local p = "|cff8fd6ffVoidMap|r "
     local mobs, kills, spots = 0, 0, 0
     for _, m in pairs(db.mobs) do
         mobs = mobs + 1

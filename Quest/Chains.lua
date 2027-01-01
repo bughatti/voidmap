@@ -418,7 +418,7 @@ end
 
 -- /vq chains: grey quests in your log with their grade, and how many links are known.
 function C:List()
-    local p = "|cff8fd6ffVoidQuest|r "
+    local p = "|cff8fd6ffVoidMap|r "
     local links, shipped = 0, 0
     for _, t in pairs(DB()) do for _ in pairs(t) do links = links + 1 end end
     for _, t in pairs(mapNS.Chains or {}) do for _ in pairs(t) do shipped = shipped + 1 end end
@@ -451,6 +451,6 @@ function C:List()
         print(p .. ("%s: %d quests to pick up; Min keeps %d, Mid %d, Max %d"):format(zone, open, mn, md, open))
         if #names > 0 then print(p .. "important: " .. table.concat(names, ", ") .. (mn > #names and ", ..." or "")) end
     end
-    print(p .. ("%d chain link%s learned on this account, %d shipped with VoidQuest"):format(
+    print(p .. ("%d chain link%s learned on this account, %d shipped with VoidMap"):format(
         links, links == 1 and "" or "s", shipped))
 end

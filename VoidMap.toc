@@ -2,7 +2,7 @@
 ## Title: |cff00c7ffVoidMap|r
 ## Notes: The world map in a Void window: same navigation, filters and pins, our own look, a quest list beside it. A quest guide: your next step, where quests start and what they are worth. A GPS: type a place, an NPC or a service and get a route there, through zones. And a dungeon guide: on retail bosses with tips for your role, loot for your spec and your Mythic+ runs; on WoW Forever dungeon maps, quests, boss loot, the path and boss tips
 ## Author: Vede
-## Version: 0.7.1
+## Version: 0.8.0
 ## OptionalDeps: VoidCheatSheet, VoidGPS, VoidQuest
 ## SavedVariables: VoidMapDB, VoidMapDungeonDB, VoidMapMarkDB, VoidMapGPSDB, VoidMapQuestDB, VoidPresenceDB, VoidNet12DB, VoidMapSheetsDB
 ## SavedVariablesPerCharacter: VoidHubCharDB, VoidMapDungeonCharDB, VoidMapCharDB, VoidMapQuestCharDB, VoidMapSheetsCharDB
@@ -91,7 +91,6 @@ Retail\Sheets\DungeonData.lua [ExcludeLoadGameType camelot]
 Retail\Sheets\DelveData.lua [ExcludeLoadGameType camelot]
 Retail\Sheets\Sheets.lua [ExcludeLoadGameType camelot]
 Retail\Sheets\VenomfallSermon.lua [ExcludeLoadGameType camelot]
-Retail\Sheets\SheetsMinimap.lua [ExcludeLoadGameType camelot]
 # the quest guide (was the VoidQuest addon until VoidMap 0.5.0); every Quest\*.lua stands down while the part is off
 # (Parts.lua: ns.questOff). PresenceBox, Route and MinimapHover are shared files at VoidMap's root.
 Quest\Core.lua
@@ -105,7 +104,6 @@ Quest\ForeverHow.lua
 PresenceBox.lua
 Quest\ForeverShare.lua
 Quest\QuestStarts.lua
-Quest\Minimap.lua
 Quest\AchievementTracker.lua
 Quest\WeeklyTracker.lua
 Route.lua

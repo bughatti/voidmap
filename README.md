@@ -43,8 +43,11 @@ VoidMap gives the world map its own window. You keep the full navigation, the fi
 - VoidMap records the paths you walk and ride (not flying, taxis, boats or instances), for all your characters. **VoidGPS** will use them to plan walking routes around mountains and cliffs instead of in straight lines
 - The count is at the bottom right of the map. It stays on your computer, and you can turn it off in Settings
 
-### Settings
-- The **Settings** button on the map, the **Void hub icon** by the minimap, or `/vmap`. Settings are per character
+### One quest page, one search, one settings home
+- **Click any quest** (beside the map, in the Quest Book, in the zone lists or in a search) for its page: what to do, where it starts, what comes first, whether it's worth it, the rewards, and a gold **Show the way**. It opens right where you clicked; **right-click** a quest to go straight to the way there
+- **One search box** on the map: people, places, quests and items, grouped, each with its next step ("innkeeper", "leather boots", a quest's name)
+- **One Settings** button: every part's switches in one place (Parts, World map, Quest guide, GPS, Dungeon guide, Minimap and keys). Settings are per character
+- **Keys:** Esc > Options > Key Bindings > AddOns > **VoidMap**. **Commands:** `/vmap` opens the window, `/vmap help` lists the rest
 
 ---
 

@@ -399,9 +399,9 @@ VQ.QuestItem = { Update = update, QuestText = questText, LearnedFor = learnedFor
 -- near enough to show.
 VQ.QuestItemDebug = function()
     local list = pickEntries(true)
-    if #list == 0 then print("|cff8fd6ffVoidQuest|r no quest items found (log or bags)") end
+    if #list == 0 then print("|cff8fd6ffVoidMap|r no quest items found (log or bags)") end
     for n, e in ipairs(list) do
-        print(("|cff8fd6ffVoidQuest|r %d. %s for %s: %s yd (%s) - %s"):format(n, e.link or e.item,
+        print(("|cff8fd6ffVoidMap|r %d. %s for %s: %s yd (%s) - %s"):format(n, e.link or e.item,
             e.qid and (safe(C_QuestLog.GetTitleForQuestID, e.qid) or e.qid) or "?",
             e.d and math.floor(math.sqrt(e.d)) or "?", e.how or "linked by the quest log",
             e.near and "|cff3ddc84shown|r" or "|cff888888hidden, not near|r"))

@@ -463,9 +463,9 @@ local function planEntry(d, ids, mine, ready, later)
     if not (FL and FL.PlanDungeon) then return nil end
     local cur = FL.DungeonPlan and FL:DungeonPlan()
     if cur and cur.name == d.name then
-        return { text = "|cffffd200Stop the plan for this dungeon|r", r = 1, g = 0.82, b = 0, right = "|cff8c8c9eVoidQuest box|r",
+        return { text = "|cffffd200Stop the plan for this dungeon|r", r = 1, g = 0.82, b = 0, right = "|cff8c8c9equest guide box|r",
             click = function() FL:StopDungeonPlan(); S:Refresh() end,
-            tip = "VoidQuest's box is guiding you through this dungeon's quests. Click: stop it (the box goes back to what it showed before)." }
+            tip = "the quest guide box is guiding you through this dungeon's quests. Click: stop it (the box goes back to what it showed before)." }
     end
     local info = { name = d.name, quests = {}, turns = {}, entrances = {} }
     for _, a in ipairs(J:EntranceOf(d.name) or {}) do info.entrances[#info.entrances + 1] = { a[1], a[2], a[3] } end
@@ -524,7 +524,7 @@ local function planEntry(d, ids, mine, ready, later)
     return { text = "|cff55ff55Plan these quests|r", r = 0.33, g = 1, b = 0.33,
         right = ("|cff8c8c9e%d to pick up%s, %d in your log|r"):format(nPick, nPre > 0 and (" (+" .. nPre .. " before)") or "", nLog),
         click = function() if FL:PlanDungeon(info) then S:Refresh() end end,
-        tip = ("VoidQuest's box takes over and plans one trip: the %d quest%s before them (pick up, do, turn in, in chain order), pick up the %d you can take, the entrance (find a group, run it), then every turn-in, in the shortest order. It says the XP it's worth, and Fast level plans again from your new level after.%s Stop it here or with a right-click on Fast.")
+        tip = ("the quest guide box takes over and plans one trip: the %d quest%s before them (pick up, do, turn in, in chain order), pick up the %d you can take, the entrance (find a group, run it), then every turn-in, in the shortest order. It says the XP it's worth, and Fast level plans again from your new level after.%s Stop it here or with a right-click on Fast.")
             :format(nPre, nPre == 1 and "" or "s", nPick,
                 nLeft > 0 and (" Left out: " .. nLeft .. " whose chain needs a level or a quest elsewhere first.") or "") }
 end

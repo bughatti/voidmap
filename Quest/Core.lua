@@ -96,7 +96,7 @@ end
 -- Utility helpers
 ----------------------------------------------------------------------
 function VQ:Print(msg)
-    DEFAULT_CHAT_FRAME:AddMessage("|cff8fd6ff[VoidQuest]|r " .. tostring(msg))
+    DEFAULT_CHAT_FRAME:AddMessage("|cff8fd6ff[VoidMap]|r " .. tostring(msg))
 end
 
 function VQ:CreateBackdrop(frame, alpha)
@@ -171,7 +171,7 @@ function VQ:ShowCopy(title, text)
         sel:SetScript("OnClick", function() eb:SetFocus(); eb:HighlightText() end)
         VQ._copyFrame = f
     end
-    f.titleFS:SetText("|cff8fd6ff" .. tostring(title or "VoidQuest") .. "|r")
+    f.titleFS:SetText("|cff8fd6ff" .. tostring(title or "VoidMap") .. "|r")
     f.eb:SetText(text)
     f:Show(); f.eb:SetFocus(); f.eb:HighlightText()
 end
@@ -344,7 +344,7 @@ SlashCmdList["VOIDQUEST"] = function(msg)
             P.crosschapter = X
         end
         VoidMapQuestDB.probe = P
-        VQ:ShowCopy("VoidQuest — Probe (copy & paste this to me)", VQ:Dump(P))
+        VQ:ShowCopy("VoidMap — Probe (copy & paste this to me)", VQ:Dump(P))
     elseif VQ.Guide and VQ.Guide.ToggleShown then
         VQ.Guide:ToggleShown()   -- bare /vq toggles the dynamic campaign guide (legacy panel retired)
     end

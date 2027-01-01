@@ -46,5 +46,6 @@ local function build(host)
     return page
 end
 
-M:AddTab({ key = "map", label = "Map settings", icon = "Interface\\Icons\\INV_Misc_Map02", build = build, hub = true,
+M.BuildMapSettings = build   -- the Settings home's World map section (PartTabs.lua, 2027-01-01)
+M:AddTab({ key = "map", label = "Map settings", icon = "Interface\\Icons\\INV_Misc_Map02", build = build, hub = true, rail = false,
     available = function() return M.Hub ~= nil end })

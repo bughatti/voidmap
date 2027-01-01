@@ -1,5 +1,14 @@
 # VoidMap Changelog
 
+## 0.8.0 — 2027-01-01
+
+- **One quest page:** click any quest (beside the map, in the Quest Book, the zone lists or a search) for its page: what to do, where it starts, what comes first, worth it or not, the rewards, other VoidMap players on it, and a gold **Show the way**. It opens right over the list you clicked; right-click a quest to go straight to the way there.
+- **One search box** on the map for everything: people and places, quests and items, grouped under headings.
+- **One Settings:** a Settings button with every part's switches in one place (Parts, World map, Quest guide, GPS, Dungeon guide, Minimap and keys).
+- **One name:** everything you see says VoidMap now (no more VoidQuest or VoidGPS in messages and tooltips), Key Bindings has one VoidMap section with each key named after its part, and `/vmap` reaches every part (`/vmap help`). The old commands still work.
+- The old quest and cheat-sheet minimap buttons are gone: the Void hub button has them.
+- **Fresh player data:** quest givers (2,811 seen by players, over half), mob spots, 1,098 dungeon mobs proven in real fights, NPC spots, with Alliance players' finds in too.
+
 ## 0.7.1 — 2026-12-31
 
 - **Retail: the way to another continent.** "Show the way" to a place across the ocean now starts at the right portal or boat: the portal rooms in Stormwind and Orgrimmar, Silvermoon's portals and rootways, and the boats and zeppelins the game shows on the map. It never sends you to the other faction's. Inside one continent the arrow still points straight there, since you fly.

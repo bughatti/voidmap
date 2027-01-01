@@ -169,7 +169,7 @@ end
 
 function G:Ask(qid)
     if not qid then return end
-    if not (S() and S():On()) then say("Group up needs quest sharing on (VoidQuest settings)."); return end
+    if not (S() and S():On()) then say("Group up needs quest sharing on (quest guide settings)."); return end
     if not mapNS.Quests[qid] then return end
     if not onQuest(qid) then say(("Group up: %s is finished or not in your log."):format(title(qid))); return end
     if IsInInstance() then say("Group up works outside instances."); return end
@@ -187,7 +187,7 @@ function G:Ask(qid)
         end
     end
     local members = G.testing and { S():Me() } or S():Members(ASK_MAX)
-    if #members == 0 then say("Group up: no other VoidQuest players of your faction are online right now."); return end
+    if #members == 0 then say("Group up: no other VoidMap players of your faction are online right now."); return end
     local x, y = posIn(zone)
     if searches[qid] then byNonce[searches[qid].nonce] = nil end
     st = { nonce = nonce(), t = now, zone = zone, found = {}, asked = {}, answered = {} }
@@ -195,7 +195,7 @@ function G:Ask(qid)
     for _, name in ipairs(members) do
         S():SendNow(("GQ:1:%d:%d:%d:%d:%s"):format(qid, zone, x or 0, y or 0, st.nonce), name)
     end
-    say(("Group up: looking for VoidQuest players in %s on %s..."):format(zoneName(zone), title(qid)))
+    say(("Group up: looking for VoidMap players in %s on %s..."):format(zoneName(zone), title(qid)))
     -- answers come back within a few seconds of each question going out
     C_Timer.After(#members * S().SEND_EVERY + 8, function()
         if searches[qid] ~= st then return end
@@ -211,7 +211,7 @@ end
 -- the quest you're tracking (/vq group)
 function G:AskTracked()
     local qid = C_SuperTrack and safe(C_SuperTrack.GetSuperTrackedQuestID)
-    if not qid or qid == 0 then say("Group up: track a quest first, or Ctrl-click one in the VoidQuest panel."); return end
+    if not qid or qid == 0 then say("Group up: track a quest first, or Ctrl-click one in the quest guide panel."); return end
     G:Ask(qid)
 end
 
@@ -231,8 +231,8 @@ function G:SelfTest()
     end
     if not qid then say("Group up test: no unfinished quest in your log to test with."); return end
     local why
-    if not (S() and S():On()) then why = "quest sharing is off (VoidQuest settings)"
-    elseif not on() then why = "\"Let VoidQuest players on your quest ask you to group\" is off in settings"
+    if not (S() and S():On()) then why = "quest sharing is off (quest guide settings)"
+    elseif not on() then why = "\"Let VoidMap players on your quest ask you to group\" is off in settings"
     elseif charDB()[qid] then why = "you said no to group asks for this quest before"
     elseif not onQuest(qid) then why = "the quest is finished or not in your log"
     elseif IsInGroup() then why = "you're in a group (only solo players are asked)"
@@ -328,7 +328,7 @@ local function onInvite(sender, to, n, qid, lvl, cls)
     end
     lastPopup = time()
     local className = (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[cls]) or cls:sub(1, 1) .. cls:sub(2):lower()
-    local text = ("|cff8fd6ffVoidQuest|r\n\n%s (%d %s) is on |cffffd200%s|r in %s too.\nGroup up?"):format(
+    local text = ("|cff8fd6ffVoidMap|r\n\n%s (%d %s) is on |cffffd200%s|r in %s too.\nGroup up?"):format(
         sender, lvl, className, title(qid), zoneName(hereZone()))
     popup = { nonce = n, from = sender, to = to, qid = qid }
     local dlg = StaticPopup_Show("VOIDQUEST_GROUPUP", text, nil, popup)
@@ -408,7 +408,7 @@ local function arrivalLine(zone)
     for _ in pairs(players) do np = np + 1 end
     if np == 0 then return end
     arrived[zone] = time()
-    say(("%d VoidQuest player%s in %s %s on %d of your quests (hover a quest's grey number, Ctrl-click it to group up)."):format(
+    say(("%d VoidMap player%s in %s %s on %d of your quests (hover a quest's grey number, Ctrl-click it to group up)."):format(
         np, np == 1 and "" or "s", zoneName(zone), np == 1 and "is" or "are", shared))
 end
 

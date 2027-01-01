@@ -888,7 +888,7 @@ local function row(i)
                 (VQ.QuestTime and VQ.QuestTime:Minutes(s.st.q.qid)) and " (players' time)" or " (a guess from what's left)"), 1, 1, 1)
         end
         GameTooltip:AddLine(zoneName(s.st.map) .. (s.st.travel > 20 and (" · ~%s to get there"):format(mins(s.st.travel)) or ""), .53, .8, 1)
-        GameTooltip:AddLine("Click: guide me there (VoidGPS) and track the quest", .6, .6, .6)
+        GameTooltip:AddLine("Click: guide me there (GPS) and track the quest", .6, .6, .6)
         GameTooltip:Show()
     end)
     r:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -945,7 +945,7 @@ draw = function(plan, why)
     if #sk.pvp > 0 then foot[#foot + 1] = "|cffff5050PvP:|r " .. table.concat(sk.pvp, ", ") end
     if #sk.unknown > 0 then foot[#foot + 1] = "|cffaaaaaaNo known place yet:|r " .. table.concat(sk.unknown, ", ") end
     if #sk.grey > 0 then foot[#foot + 1] = "|cff999999Grey, left out:|r " .. table.concat(sk.grey, ", ") end
-    if not (VoidGPS and VoidGPS.TravelTime) then foot[#foot + 1] = "|cffaaaaaaWith VoidGPS the way between stops counts flight paths and zeppelins.|r" end
+    if not (VoidGPS and VoidGPS.TravelTime) then foot[#foot + 1] = "|cffaaaaaaWith the GPS part on, the way between stops counts flight paths and zeppelins.|r" end
     W.foot:SetText(table.concat(foot, "\n"))
     -- tall enough for every step (the first plan with pick-ups hid its last steps under the notes,
     -- the user's screen 2026-11-11), up to most of the screen; the rest scrolls
@@ -969,7 +969,7 @@ local function build()
     W:SetClampedToScreen(true)
     tinsert(UISpecialFrames, "VoidQuestRouteFrame")
     local title = W:CreateFontString(nil, "OVERLAY"); VQ:SetFont(title, 13, "OUTLINE")
-    title:SetPoint("TOPLEFT", 10, -8); title:SetText("|cff8fd6ffVoidQuest|r Route: the best order for your quests")
+    title:SetPoint("TOPLEFT", 10, -8); title:SetText("|cff8fd6ffVoidMap|r Route: the best order for your quests")
     local close = CreateFrame("Button", nil, W, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", 2, 2)
     W.summary = W:CreateFontString(nil, "OVERLAY"); VQ:SetFont(W.summary, 11)

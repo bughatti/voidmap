@@ -1,5 +1,18 @@
 <Bindings>
-    <Binding name="CLICK VoidMarkApply:LeftButton" header="VOIDMARK" category="ADDONS"/>
+    <!-- one VoidMap section in Key Bindings (2027-01-01): every key named after its part -->
+    <!-- the quest guide (was VoidQuest): its function exists only while the Quest guide part runs (Parts.lua) -->
+    <Binding name="VOIDQUEST_BOOK" header="VOIDMAP" category="ADDONS">
+        if VoidQuest_ToggleBook then VoidQuest_ToggleBook() end
+    </Binding>
+    <!-- the GPS (was VoidGPS): its functions exist only while the GPS part runs (Parts.lua) -->
+    <Binding name="VOIDGPS_SEARCH" category="ADDONS">
+        if VoidGPS_BindSearch then VoidGPS_BindSearch() end
+    </Binding>
+    <Binding name="VOIDGPS_STOP" category="ADDONS">
+        if VoidGPS_BindStop then VoidGPS_BindStop() end
+    </Binding>
+    <Binding name="CLICK VoidGPSTargetButton:LeftButton" category="ADDONS"/>
+    <Binding name="CLICK VoidMarkApply:LeftButton" category="ADDONS"/>
     <Binding name="CLICK VoidMarkBar1:LeftButton" category="ADDONS"/>
     <Binding name="CLICK VoidMarkBar2:LeftButton" category="ADDONS"/>
     <Binding name="CLICK VoidMarkBar3:LeftButton" category="ADDONS"/>
@@ -11,19 +24,7 @@
     <Binding name="CLICK VoidMarkBar9:LeftButton" category="ADDONS"/>
     <Binding name="CLICK VoidMarkButton:LeftButton" category="ADDONS"/>
     <Binding name="CLICK VoidMarkHover:LeftButton" category="ADDONS"/>
-    <!-- the quest guide (was VoidQuest): its function exists only while the Quest guide part runs (Parts.lua) -->
-    <Binding name="VOIDQUEST_BOOK" header="VOIDQUEST" category="ADDONS">
-        if VoidQuest_ToggleBook then VoidQuest_ToggleBook() end
-    </Binding>
-    <!-- the GPS (was VoidGPS): its functions exist only while the GPS part runs (Parts.lua) -->
-    <Binding name="VOIDGPS_SEARCH" header="VOIDGPS" category="ADDONS">
-        if VoidGPS_BindSearch then VoidGPS_BindSearch() end
-    </Binding>
-    <Binding name="VOIDGPS_STOP" category="ADDONS">
-        if VoidGPS_BindStop then VoidGPS_BindStop() end
-    </Binding>
-    <Binding name="CLICK VoidGPSTargetButton:LeftButton" category="ADDONS"/>
-    <Binding name="VOIDCS_SERMON_DOOR" header="VOIDCHEATSHEET" category="ADDONS">if VoidCheatSheet_SermonKey then VoidCheatSheet_SermonKey("DOOR") end</Binding>
+    <Binding name="VOIDCS_SERMON_DOOR" category="ADDONS">if VoidCheatSheet_SermonKey then VoidCheatSheet_SermonKey("DOOR") end</Binding>
     <Binding name="VOIDCS_SERMON_LEFT" category="ADDONS">if VoidCheatSheet_SermonKey then VoidCheatSheet_SermonKey("LEFT") end</Binding>
     <Binding name="VOIDCS_SERMON_FAR" category="ADDONS">if VoidCheatSheet_SermonKey then VoidCheatSheet_SermonKey("FAR") end</Binding>
     <Binding name="VOIDCS_SERMON_RIGHT" category="ADDONS">if VoidCheatSheet_SermonKey then VoidCheatSheet_SermonKey("RIGHT") end</Binding>

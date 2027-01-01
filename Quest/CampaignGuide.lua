@@ -267,7 +267,7 @@ end
 function mod:DumpChain()
     local campID = self:LockedCampID()
     if not campID then campID = (self:ActiveCampaigns()) and select(2, self:ActiveCampaigns())[1] end
-    if not campID then VQ:ShowCopy("VoidQuest — Chain", "no campaign locked/active"); return end
+    if not campID then VQ:ShowCopy("VoidMap — Chain", "no campaign locked/active"); return end
     local ci = safe(C_CampaignInfo.GetCampaignInfo, campID)
     local out = { ("campaign %d %s"):format(campID, (ci and ci.name) or "?"),
                   ("currentChapter=%s"):format(tostring(safe(C_CampaignInfo.GetCurrentChapterID, campID))) }
@@ -285,7 +285,7 @@ function mod:DumpChain()
                 done and "DONE" or "todo", live and "" or " DEAD", title or "")
         end
     end
-    VQ:ShowCopy("VoidQuest — Chain dump (paste to Claude)", table.concat(out, "\n"))
+    VQ:ShowCopy("VoidMap — Chain dump (paste to Claude)", table.concat(out, "\n"))
 end
 
 -- One-time diagnostic: dump every campaign (id, name, state) to the copy-popup so a human
@@ -300,7 +300,7 @@ function mod:DumpCampaigns()
         end
     end
     lines[#lines + 1] = ("-- total: %d"):format(#lines - 1)
-    VQ:ShowCopy("VoidQuest — All Campaigns (copy & paste this to me)", table.concat(lines, "\n"))
+    VQ:ShowCopy("VoidMap — All Campaigns (copy & paste this to me)", table.concat(lines, "\n"))
 end
 
 -- Entry-point quest for a campaign that may NOT be in the log yet: the current chapter's
@@ -805,7 +805,7 @@ function mod:SetOurWaypoint(m, x, y, qid)
         local first = not (self._afterHop and self._afterHop.qid == qid)
         self._afterHop = { m = m, x = x, y = y, qid = qid }
         m, x, y = hop.map, hop.x, hop.y
-        if first then print(("|cff00ccffVoidQuest|r it's on another continent: first the %s (%s)."):format(hop.name, hop.zone)) end
+        if first then print(("|cff00ccffVoidMap|r it's on another continent: first the %s (%s)."):format(hop.name, hop.zone)) end
     else
         self._afterHop = nil
     end
@@ -1601,11 +1601,11 @@ function mod:EnsureMapButton()
     end)
     b:SetScript("OnEnter", function(s)
         GameTooltip:SetOwner(s, "ANCHOR_BOTTOMRIGHT")
-        GameTooltip:SetText("VoidQuest arrow")
+        GameTooltip:SetText("Quest guide arrow")
         GameTooltip:AddLine("ON: the guide points your arrow at each quest step.", .8, .8, .8, true)
-        GameTooltip:AddLine("OFF: it never touches your arrow or map pins -- for flying to a dungeon or running errands. Steps still show on the VoidQuest panel.", .8, .8, .8, true)
+        GameTooltip:AddLine("OFF: it never touches your arrow or map pins -- for flying to a dungeon or running errands. Steps still show on the quest guide panel.", .8, .8, .8, true)
         GameTooltip:AddLine("A pin you set yourself is always left alone until you reach or clear it.", 1, .82, 0, true)
-        GameTooltip:AddLine("Right-click: clear whatever the arrow points at -- map pin, dungeon entrance, tracked quest (yours or VoidQuest's).", .55, .8, 1, true)
+        GameTooltip:AddLine("Right-click: clear whatever the arrow points at -- map pin, dungeon entrance, tracked quest (yours or the quest guide's).", .55, .8, 1, true)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1769,7 +1769,7 @@ function mod:Describe()
 end
 
 function mod:Guide()
-    VQ:ShowCopy("VoidQuest — Campaign Guide", self:Describe())
+    VQ:ShowCopy("VoidMap — Campaign Guide", self:Describe())
 end
 
 ----------------------------------------------------------------------
@@ -2330,7 +2330,7 @@ function mod:XPProbe()
         end
         VoidMapQuestCharDB = VoidMapQuestCharDB or {}
         VoidMapQuestCharDB.xpProbe = out
-        VQ:ShowCopy("VoidQuest — XP probe (saved; /reload so Claude can read it)", table.concat(out, "\n"))
+        VQ:ShowCopy("VoidMap — XP probe (saved; /reload so Claude can read it)", table.concat(out, "\n"))
     end)
 end
 
@@ -2778,7 +2778,7 @@ function mod:EnsurePanel()
         GameTooltip:SetOwner(s, "ANCHOR_LEFT")
         GameTooltip:SetText("Blizzard quest tracker")
         GameTooltip:AddLine("Checked = show Blizzard's default tracker.", .8, .8, .8, true)
-        GameTooltip:AddLine("Uncheck to hide it (VoidQuest lists your quests here).", .8, .8, .8, true)
+        GameTooltip:AddLine("Uncheck to hide it (the quest guide lists your quests here).", .8, .8, .8, true)
         if blizzTrackerNeeded() then
             GameTooltip:AddLine(" ")
             GameTooltip:AddLine("In dungeons and delves it's on by default: it holds the Mythic+ timer, enemy forces and stage objectives. Unchecking here hides it for this instance only.", 1, .82, 0, true)
@@ -2792,7 +2792,7 @@ function mod:EnsurePanel()
     f.cfgBtn:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
     f.cfgBtn:SetHighlightTexture("Interface\\Buttons\\UI-OptionsButton", "ADD")
     f.cfgBtn:SetScript("OnClick", function() if VQ.Settings then VQ.Settings:Toggle() end end)
-    f.cfgBtn:SetScript("OnEnter", function(s) GameTooltip:SetOwner(s, "ANCHOR_LEFT"); GameTooltip:SetText("VoidQuest settings"); GameTooltip:Show() end)
+    f.cfgBtn:SetScript("OnEnter", function(s) GameTooltip:SetOwner(s, "ANCHOR_LEFT"); GameTooltip:SetText("Quest guide settings"); GameTooltip:Show() end)
     f.cfgBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     f.densityBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
@@ -2998,7 +2998,7 @@ function mod:EnsurePanel()
         "Worth 3+ normal quests at your level -- worth the trip from another zone.", "_big")
     -- the way to the step when it's in another zone (VoidGPS): click = guide me there
     f.way, f.wayBtn = extraLine("Click: guide me there",
-        "VoidGPS leads you leg by leg: the flight paths, zeppelins and boats to take, then the path to walk.", "_way")
+        "The GPS leads you leg by leg: the flight paths, zeppelins and boats to take, then the path to walk.", "_way")
     f.wayBtn:SetScript("OnClick", function() mod:GuideToQuest(mod._stepQid) end)
 
     f.questRows = {}   -- pool for the "all current quests" list (quest-only mode)
@@ -3111,7 +3111,7 @@ end
 VoidHubToggles = VoidHubToggles or {}
 table.insert(VoidHubToggles, {
     id = "VoidQuest.panel", group = "Quests", label = "Quest panel", noCombat = true,
-    tip = "VoidQuest's guide box with your next step and quests. Hiding it also drops its arrow.",
+    tip = "The quest guide box with your next step and quests. Hiding it also drops its arrow.",
     get = function() return VoidMapQuestDB and not VoidMapQuestDB.guideHidden end,
     set = function(on)
         if (not VoidMapQuestDB.guideHidden) ~= (on and true or false) then mod:ToggleShown() end
@@ -3763,7 +3763,7 @@ local function LfgBadge(holder)
         GameTooltip:AddLine("Find a group for this elite quest")
         local t = s.qid and safe(C_QuestLog.GetTitleForQuestID, s.qid)
         if t then GameTooltip:AddLine(t, 1, 1, 1) end
-        GameTooltip:AddLine("Who in chat is on it, a post for LFG chat (you see it before it's sent), and VoidQuest players here", .8, .8, .8, true)
+        GameTooltip:AddLine("Who in chat is on it, a post for LFG chat (you see it before it's sent), and VoidMap players here", .8, .8, .8, true)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -3936,7 +3936,7 @@ local function QuestTipWithGroup(qid, zone, groupNames, clickHint)
             else
                 GameTooltip:AddLine(way, 1, 1, 1, true)
             end
-            GameTooltip:AddLine("Shift-click: guide me there (VoidGPS)", .6, .6, .6)
+            GameTooltip:AddLine("Shift-click: guide me there (GPS)", .6, .6, .6)
         end
         local _, lvl = LevelColor(qid)
         if lvl then GameTooltip:AddLine(("Quest level %d (you: %d)"):format(lvl, UnitLevel("player") or 0), .7, .7, .7) end
@@ -3946,11 +3946,11 @@ local function QuestTipWithGroup(qid, zone, groupNames, clickHint)
         -- WoW Forever: other VoidQuest players here on it, and ask them to group (GroupUp.lua)
         local here = VQ.GroupUp and VQ.GroupUp:Here(qid) or 0
         if here > 0 then
-            GameTooltip:AddLine(("%d other VoidQuest player%s in this zone %s on this quest"):format(here, here == 1 and "" or "s",
+            GameTooltip:AddLine(("%d other VoidMap player%s in this zone %s on this quest"):format(here, here == 1 and "" or "s",
                 here == 1 and "is" or "are"), .75, .75, .8, true)
         end
         if VQ.GroupUp and VQ.GroupUp:CanOffer(qid) then
-            GameTooltip:AddLine("Ctrl-click: group up with VoidQuest players on this quest", .6, .6, .6)
+            GameTooltip:AddLine("Ctrl-click: group up with VoidMap players on this quest", .6, .6, .6)
         end
         -- where its items come from, as you've looted them (Drops.lua)
         if VQ.Drops then VQ.Drops:AddQuestLines(GameTooltip, qid) end
@@ -4706,7 +4706,7 @@ function mod:Refresh()
         -- No campaign AND no quests at all. Show the box (with its buttons) so you can reach
         -- the campaign selector -- hiding it entirely left no way to pick one.
         self:SetStepMode(f, popH)
-        f.camp:SetText("|cff8fd6ffVoidQuest|r"); mod:FitHeader(f)   -- the title comes first
+        f.camp:SetText("|cff8fd6ffVoidMap|r"); mod:FitHeader(f)   -- the title comes first
         f.chapter:SetText("No campaign or quests on this character")
         f.step:SetText("|cffffd200Click the gear (top-right) or 'Lines'|r")
         f.obj:SetText("|cff888888then Select campaign -- or pick up a quest.|r")

@@ -942,7 +942,7 @@ local function VendorTooltip(owner, e)
     if e.buy and e.buy > 0 then GameTooltip:AddLine(coin and coin(e.buy) or GetMoneyString(e.buy), 1, 1, 1) end
     if e.v.note then GameTooltip:AddLine("Costs: " .. e.v.note, 1, 0.82, 0) end
     if e.limited then GameTooltip:AddLine("Limited stock", 1, 0.5, 0.3) end
-    GameTooltip:AddLine("Click: the way to the vendor (VoidGPS)", 0.6, 0.6, 0.6)
+    GameTooltip:AddLine("Click: the way to the vendor (GPS)", 0.6, 0.6, 0.6)
     GameTooltip:Show()
 end
 
@@ -976,7 +976,7 @@ function F:Go(id)
     end
     local s = self:Spot(id)
     if not s then
-        VQ:Print(("%s: no known start yet. VoidQuest learns it when any of your characters sees it offered or picks it up."):format(info.title))
+        VQ:Print(("%s: no known start yet. VoidMap learns it when any of your characters sees it offered or picks it up."):format(info.title))
         return
     end
     local giver = VQ.Starts and VQ.Starts:Giver(id)
@@ -1045,7 +1045,12 @@ local function Tooltip(owner, id, anchor)
     local esc = st == "open" and F:EscortNote(id)
     if esc then GameTooltip:AddLine(esc, 1, 0.82, 0, true) end
     GameTooltip:AddLine(" ")
-    if st == "log" then
+    if VoidMap and VoidMap.QuestClick then
+        GameTooltip:AddLine("Click: the quest's page", 0.6, 0.6, 0.6)
+        if st == "log" then GameTooltip:AddLine("Right-click: track it", 0.6, 0.6, 0.6)
+        elseif F:Spot(id) then GameTooltip:AddLine("Right-click: show the way to where it starts", 0.6, 0.6, 0.6)
+        else GameTooltip:AddLine("Start not known yet (learned when you see it offered or pick it up)", 0.6, 0.6, 0.6, true) end
+    elseif st == "log" then
         GameTooltip:AddLine("Click: track it", 0.6, 0.6, 0.6)
     elseif F:Spot(id) then
         GameTooltip:AddLine("Click: pin where it starts", 0.6, 0.6, 0.6)
@@ -1112,8 +1117,10 @@ local function Build()
         row.text:SetPoint("LEFT", 2, 0); row.text:SetPoint("RIGHT", -60, 0); row.text:SetJustifyH("LEFT"); row.text:SetWordWrap(false)
         row.right = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
         row.right:SetPoint("RIGHT", -2, 0); row.right:SetWidth(58); row.right:SetJustifyH("RIGHT")
-        row:SetScript("OnClick", function(s)
-            if s.id then F:Go(s.id)
+        row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        row:SetScript("OnClick", function(s, button)
+            if s.id then
+                if VoidMap and VoidMap.QuestClick then VoidMap.QuestClick(s.id, button, s:GetParent()) else F:Go(s.id) end
             elseif s.vend and VoidGPS and VoidGPS.Goods then VoidGPS.Goods:GoVendor(s.vend.v, s.vend.name) end
         end)
         row:SetScript("OnEnter", function(s)
@@ -1487,7 +1494,7 @@ local function NpcTooltip(tt)
         end
     end
     if #hand == 0 and #offer == 0 then return end
-    VoidTipLines.Add(tt, "|cff8fd6ffVoidQuest|r")
+    VoidTipLines.Add(tt, "|cff8fd6ffVoidMap|r")
     local shown = 0
     for _, l in ipairs(hand) do
         if shown < NPC_LINES then VoidTipLines.Add(tt, l, 1, 1, 1, true); shown = shown + 1 end

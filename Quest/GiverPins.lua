@@ -135,7 +135,7 @@ local function acquire()
             if not self.name then return end
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
             GameTooltip:AddLine(self.name, 1, 0.82, 0)
-            GameTooltip:AddLine("VoidQuest: in your quest scope", 0.6, 0.6, 0.6)
+            GameTooltip:AddLine("VoidMap: in your quest scope", 0.6, 0.6, 0.6)
             GameTooltip:Show()
         end)
         p:SetScript("OnLeave", function() GameTooltip:Hide() end)

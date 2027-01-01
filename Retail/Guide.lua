@@ -638,7 +638,7 @@ local function build()
     a = tab("loot", "Loot", { "Loot", "What drops here for your spec (or every class), per boss." }, a)
     tab("keys", "Keys", { "Mythic+", "Time limit, your best run this season, your rating here, this week's affixes." }, a)
     doorBtn = U.Button(panel, "Entrance", nil, 20, goToDoor,
-        { "Entrance", "A pin on the dungeon's door (a VoidGPS route when VoidGPS is on)." })
+        { "Entrance", "A pin on the dungeon's door (a GPS route when the GPS part is on)." })
     doorBtn:SetPoint("TOPRIGHT", -PAD, -50)
 
     lootBar = CreateFrame("Frame", nil, panel)

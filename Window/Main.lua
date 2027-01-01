@@ -34,7 +34,8 @@ local switching = false
 local mapButtons = {}
 local function mapFrame() return rawget(_G, "WorldMapFrame") end
 
-local function shown(def) return not def.available or def.available() end
+-- rail = false: not on the rail (Home and Map settings live in the Settings home since 01-01), still a hub page
+local function shown(def) return def.rail ~= false and (not def.available or def.available()) end
 local function charDB()
     VoidMapCharDB = type(VoidMapCharDB) == "table" and VoidMapCharDB or {}
     return VoidMapCharDB
@@ -42,7 +43,13 @@ end
 
 local function select(key)
     local def
+    -- the old Home / Map settings keys open the Settings home at that section (01-01)
+    if key == "home" or key == "map" then
+        M.settingsPick = key == "map" and "map" or "parts"
+        key = "settings"
+    end
     for _, d in ipairs(M.TABS) do if d.key == key and shown(d) then def = d end end
+    if not def then for _, d in ipairs(M.TABS) do if shown(d) and not d.switch then def = d; break end end end
     def = def or M.TABS[1]
     if def.switch then   -- the Map tab: the map itself takes this window's place
         if not InCombatLockdown() and def.switch() then return end
@@ -61,6 +68,11 @@ local function select(key)
         panels[current]:Hide()   -- built under a shown window it never got OnShow (VoidBars, Codex 12-20): show it fresh
     end
     panels[current]:Show()
+    -- already on the Settings home (no new OnShow): go to the section asked for now (Sol 01-01)
+    if current == "settings" and M.settingsPick and M.SettingsPanel and M.SettingsPanel:IsVisible() then
+        M.SettingsPanel.pick(M.settingsPick)
+        M.settingsPick = nil
+    end
     F.title:SetText(TITLE:format("VoidMap") .. "  " .. K.GREY .. def.label .. "|r")
     for _, b in ipairs(buttons) do b:SetOn(b.key == current) end
 end
@@ -170,7 +182,8 @@ end
 
 -- key given: open on that tab, or close if it's already the one showing
 function M:ToggleWindow(key)
-    if F and F:IsShown() and (not key or key == current) then F:Hide() else M:OpenWindow(key) end
+    local k = (key == "home" or key == "map") and "settings" or key   -- (both live in the Settings home since 01-01)
+    if F and F:IsShown() and (not key or k == current) then F:Hide() else M:OpenWindow(key) end
 end
 
 function M:WindowShown() return F and F:IsShown() or false end

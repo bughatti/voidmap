@@ -14,7 +14,8 @@
 -- the recorded trails are account-wide.
 ----------------------------------------------------------------------
 local ADDON, ns = ...
-VoidMap = VoidMap or {}   -- global: other Void addons (VoidGPS) look for it
+VoidMap = VoidMap or {}   -- global: other Void addons (GPS) look for it
+BINDING_HEADER_VOIDMAP = "VoidMap"   -- (the one Key Bindings section: Bindings.xml)
 local M = VoidMap
 ns.M = M
 
@@ -80,6 +81,29 @@ f:SetScript("OnEvent", function(_, event, name)
 end)
 
 SLASH_VOIDMAP1 = "/vmap"
-SlashCmdList.VOIDMAP = function()
+-- /vmap is the one command (2027-01-01): alone it opens the VoidMap window; "/vmap <part> ..." runs that part's own
+-- command, so everything can be reached from one place. The old commands (/vq, /gps, /vdungeon, /vmark, /cs) keep working
+-- (players' macros use them).
+local PARTS_CMD = {
+    quest = "VOIDQUEST", quests = "VOIDQUEST", q = "VOIDQUEST",
+    gps = "VOIDGPS",
+    dungeon = "VOIDDUNGEON", dungeons = "VOIDDUNGEON", d = "VOIDDUNGEON",
+    mark = "VOIDMARK", marking = "VOIDMARK",
+    sheet = "VOIDCHEATSHEET", sheets = "VOIDCHEATSHEET", cs = "VOIDCHEATSHEET",
+}
+SlashCmdList.VOIDMAP = function(msg)
+    msg = tostring(msg or ""):match("^%s*(.-)%s*$")
+    local word, rest = msg:match("^(%S+)%s*(.*)$")
+    local key = word and PARTS_CMD[word:lower()]
+    if key then
+        local fn = SlashCmdList[key]
+        if fn then fn(rest or "") else print("|cff8fd6ff[VoidMap]|r that part isn't running (turn it on on VoidMap's Home tab).") end
+        return
+    end
+    if word and word:lower() == "help" then
+        print("|cff8fd6ff[VoidMap]|r /vmap opens the VoidMap window. Parts: /vmap quest ..., /vmap gps ..., /vmap dungeon ..., /vmap mark ..."
+            .. (SlashCmdList.VOIDCHEATSHEET and ", /vmap sheets ..." or "") .. " (each part's help: /vmap <part> help).")
+        return
+    end
     if M.ToggleWindow then M:ToggleWindow() elseif ns.Settings then ns.Settings:Toggle() end   -- the VoidMap window (Window\Main.lua)
 end

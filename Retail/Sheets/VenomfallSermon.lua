@@ -221,13 +221,12 @@ function VoidCheatSheet_SermonKey(q)
     Press(q, "LeftButton")
 end
 
-BINDING_HEADER_VOIDCHEATSHEET = "VoidCheatSheet"
-BINDING_NAME_VOIDCS_SERMON_DOOR  = "Sermon: Diamond (door)"
-BINDING_NAME_VOIDCS_SERMON_LEFT  = "Sermon: X (left)"
-BINDING_NAME_VOIDCS_SERMON_FAR   = "Sermon: Star (far wall)"
-BINDING_NAME_VOIDCS_SERMON_RIGHT = "Sermon: Circle (right)"
-BINDING_NAME_VOIDCS_SERMON_GO    = "Sermon: (unused, replay is automatic)"
-BINDING_NAME_VOIDCS_SERMON_RESET = "Sermon: Reset this Sermon"
+BINDING_NAME_VOIDCS_SERMON_DOOR  = "Cheat sheet, Sermon: Diamond (door)"
+BINDING_NAME_VOIDCS_SERMON_LEFT  = "Cheat sheet, Sermon: X (left)"
+BINDING_NAME_VOIDCS_SERMON_FAR   = "Cheat sheet, Sermon: Star (far wall)"
+BINDING_NAME_VOIDCS_SERMON_RIGHT = "Cheat sheet, Sermon: Circle (right)"
+BINDING_NAME_VOIDCS_SERMON_GO    = "Cheat sheet, Sermon: (unused, replay is automatic)"
+BINDING_NAME_VOIDCS_SERMON_RESET = "Cheat sheet, Sermon: Reset this Sermon"
 
 -- The pad: plain drag on its background, Alt-drag on its buttons (a plain press marks).
 local function StartDrag(self) if self == pad or IsAltKeyDown() then pad.moving = true; pad:StartMoving() end end

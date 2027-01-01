@@ -386,7 +386,7 @@ VQ.LeftoversList = function()
         elseif v.verdict == "unknown" then unknown[#unknown + 1] = v
         else keep = keep + 1 end
     end
-    local p = "|cff8fd6ffVoidQuest|r "
+    local p = "|cff8fd6ffVoidMap|r "
     if #done + #unknown == 0 then
         print(p .. ("no leftover quest items (%d quest item%s in your bags, all still needed)"):format(keep, keep == 1 and "" or "s"))
         return
@@ -403,16 +403,16 @@ if TooltipDataProcessor and Enum.TooltipDataType then
         if issecretvalue and issecretvalue(data.id) then return end
         local verdict, why = Verdict(data.id)
         if verdict == "done" then
-            VoidTipLines.Add(tt, "VoidQuest: " .. why .. " - safe to destroy", 1, 0.42, 0.42, true)
+            VoidTipLines.Add(tt, "VoidMap: " .. why .. " - safe to destroy", 1, 0.42, 0.42, true)
         elseif verdict == "unknown" then
-            VoidTipLines.Add(tt, "VoidQuest: " .. why .. ". Some items are used later, so keep it if unsure.", 0.67, 0.67, 0.67, true)
+            VoidTipLines.Add(tt, "VoidMap: " .. why .. ". Some items are used later, so keep it if unsure.", 0.67, 0.67, 0.67, true)
         elseif verdict == "keep" then
             -- What it's for and when (the user, 2026-11-16: "when we hover over an item like this it
             -- states what it is for and when, all the data they need to know"): the how-to for a
             -- hand-made chain, then each later quest with its giver, where, and whether you can take it.
             local v = cache[data.id]
             if v and (v.later or v.how) then
-                VoidTipLines.Add(tt, "VoidQuest: keep this" .. (v.later and ", a quest you haven't done needs it" or ""), 0.24, 0.86, 0.52, true)
+                VoidTipLines.Add(tt, "VoidMap: keep this" .. (v.later and ", a quest you haven't done needs it" or ""), 0.24, 0.86, 0.52, true)
                 if v.how then VoidTipLines.Add(tt, "  " .. v.how, 0.9, 0.9, 0.9, true) end
                 for i, q in ipairs(v.later or {}) do
                     if i > 3 then
@@ -422,7 +422,7 @@ if TooltipDataProcessor and Enum.TooltipDataType then
                     QuestLines(tt, q)
                 end
             else
-                VoidTipLines.Add(tt, "VoidQuest: " .. why, 0.24, 0.86, 0.52, true)
+                VoidTipLines.Add(tt, "VoidMap: " .. why, 0.24, 0.86, 0.52, true)
             end
         end
     end)

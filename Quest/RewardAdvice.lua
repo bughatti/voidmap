@@ -201,12 +201,12 @@ Annotate = function(isRetry)
         local up, gold = Marks(r.button)
         if r.up then
             up:Show()
-            notes[#notes + 1] = (r.up == "stats") and "|cff3ddc84VoidQuest: an upgrade over what you wear|r"
-                or "|cff3ddc84VoidQuest: higher item level than what you wear|r"
+            notes[#notes + 1] = (r.up == "stats") and "|cff3ddc84VoidMap: an upgrade over what you wear|r"
+                or "|cff3ddc84VoidMap: higher item level than what you wear|r"
         end
         if r == richest then
             gold:Show()
-            notes[#notes + 1] = ("|cffffd100VoidQuest: worth the most gold, %s%s|r"):format(Money(r.value),
+            notes[#notes + 1] = ("|cffffd100VoidMap: worth the most gold, %s%s|r"):format(Money(r.value),
                 r.src == "ah" and " on the AH after its cut" or " from a vendor")
         end
         r.button.vqNote = (#notes > 0) and table.concat(notes, "\n") or nil
@@ -239,7 +239,7 @@ VoidQuestRewardAdvice = {
     Toggle = function()
         VoidMapQuestDB = VoidMapQuestDB or {}
         VoidMapQuestDB.rewardAdvice = not Enabled()
-        print(("|cff8fd6ffVoidQuest|r reward advice %s."):format(Enabled() and "on" or "off"))
+        print(("|cff8fd6ffVoidMap|r reward advice %s."):format(Enabled() and "on" or "off"))
         Annotate()
     end,
 }

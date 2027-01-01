@@ -66,7 +66,7 @@ local function safe(fn, ...)
     if ok then return a, b, c end
 end
 local function readable(v) if secret(v) then return nil end return v end   -- dungeons hide mob identity (11-14)
-local function say(msg) DEFAULT_CHAT_FRAME:AddMessage("|cff8fd6ffVoidMark|r " .. msg) end
+local function say(msg) DEFAULT_CHAT_FRAME:AddMessage("|cff8fd6ffVoidMap|r " .. msg) end
 local function icon(i) return ("|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_%d:0|t"):format(i) end
 
 local function db()
@@ -558,7 +558,7 @@ end)
 forget:SetScript("OnLeave", function(self) self.text:SetText("forget"); GameTooltip:Hide() end)
 if StaticPopupDialogs then
     StaticPopupDialogs.VOIDMARK_FORGET = {
-        text = "Forget the marker picks VoidMark learned in this dungeon?",
+        text = "Forget the marker picks VoidMap learned in this dungeon?",
         button1 = YES or "Yes", button2 = NO or "No",
         OnAccept = function()
             local n = VM.Forget(true)
@@ -1784,7 +1784,7 @@ btn:SetScript("OnEnter", function(self)
     GameTooltip:AddLine("Out in the world: Skull and X on the two mobs that matter most (healers, mana burn, crowd control first), then a crowd-control marker for each class in your group that has one.", 0.8, 0.8, 0.8, true)
     GameTooltip:AddLine("In a dungeon or raid the game hides mob names from addons: it opens the pack board, where you pick the marker for each mob. Right-click opens the board anywhere.", 0.8, 0.8, 0.8, true)
     GameTooltip:AddLine("Before the pull: in combat the game locks marking for addons. Mobs that already have a marker are left alone.", 0.8, 0.8, 0.8, true)
-    GameTooltip:AddLine("Drag to move · a key: Key Bindings > AddOns > VoidMark", 0.4, 0.8, 1)
+    GameTooltip:AddLine("Drag to move · a key: Key Bindings > AddOns > VoidMap", 0.4, 0.8, 1)
     GameTooltip:Show()
 end)
 btn:SetScript("OnLeave", function(self)
@@ -1872,16 +1872,15 @@ combat:SetScript("OnEvent", function(self, event, name)
 end)
 
 -- the key binding (Bindings.xml) and /vmark
-BINDING_HEADER_VOIDMARK = "VoidMap: mark the pack (WoW Forever dungeons)"
-_G["BINDING_NAME_CLICK VoidMarkButton:LeftButton"] = "Mark the pack by importance (older key)"
-_G["BINDING_NAME_CLICK VoidMarkHover:LeftButton"] = "Mark the mob under your mouse (next marker)"
+_G["BINDING_NAME_CLICK VoidMarkButton:LeftButton"] = "Marking: the pack by importance (older key)"
+_G["BINDING_NAME_CLICK VoidMarkHover:LeftButton"] = "Marking: the mob under your mouse (next marker)"
 -- the fast keys (the user, 2026-11-14: "the tank is pulling quicker than i can mark"): the big green
 -- check (out of combat), and each marker on the mob under your mouse or your target (in combat too)
-_G["BINDING_NAME_CLICK VoidMarkApply:LeftButton"] = "Mark the pack: the green-check suggestions (between pulls)"
+_G["BINDING_NAME_CLICK VoidMarkApply:LeftButton"] = "Marking: the green-check suggestions (between pulls)"
 for i, n in ipairs({ "Skull", "X (Cross)", "Square", "Moon", "Triangle", "Diamond", "Circle", "Star" }) do
-    _G["BINDING_NAME_CLICK VoidMarkBar" .. i .. ":LeftButton"] = n .. " on the mob under your mouse (or your target), in combat too"
+    _G["BINDING_NAME_CLICK VoidMarkBar" .. i .. ":LeftButton"] = "Marking: " .. n .. " on the mob under your mouse (or your target), in combat too"
 end
-_G["BINDING_NAME_CLICK VoidMarkBar9:LeftButton"] = "Take the marker off the mob under your mouse (or your target)"
+_G["BINDING_NAME_CLICK VoidMarkBar9:LeftButton"] = "Marking: take the marker off the mob under your mouse (or your target)"
 
 SLASH_VOIDMARK1 = "/vmark"
 SlashCmdList.VOIDMARK = function(msg)
@@ -1929,7 +1928,7 @@ SlashCmdList.VOIDMARK = function(msg)
             end
         end
         say(("swarm: %s; %d dungeons, %d looks (%d yours, %d confirmed by others, %d waiting); sent %d, got %d, confirmed %d%s."):format(
-            VoidSwarm.net and "on VoidQuest's network" or "this PC only (needs VoidQuest)", pieces, keys, reported, confirmed, pending,
+            VoidSwarm.net and "on the Void network" or "this PC only (needs the quest guide part)", pieces, keys, reported, confirmed, pending,
             st.sent, st.got, st.confirmed, VoidSwarm.testNeed and ", TEST MODE (1 player counts)" or ""))
         return
     elseif msg == "why" then
@@ -1940,7 +1939,7 @@ SlashCmdList.VOIDMARK = function(msg)
     else
         local n = 0
         for _ in pairs(db().mobs) do n = n + 1 end
-        say(("%d mob types learned. Mark with the Mark button (shown in a group) or a key (Key Bindings > AddOns > VoidMark): a typed command can't place markers. /vmark why = why your target ranks where it does."):format(n))
+        say(("%d mob types learned. Mark with the Mark button (shown in a group) or a key (Key Bindings > AddOns > VoidMap): a typed command can't place markers. /vmark why = why your target ranks where it does."):format(n))
     end
 end
 
@@ -1955,7 +1954,7 @@ local function onUnitTooltip(tt)
     if not role then return end
     local color = "|cffbbbbff"
     for _, kd in pairs(KIND) do if kd.role == role then color = kd.color end end
-    VoidTipLines.Add(tt, ("|cff8fd6ffVoidMark:|r %s%s|r%s"):format(color, role, spell and (" (" .. spell .. ")") or ""))
+    VoidTipLines.Add(tt, ("|cff8fd6ffVoidMap:|r %s%s|r%s"):format(color, role, spell and (" (" .. spell .. ")") or ""))
     tt:Show()
 end
 if TooltipDataProcessor and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Unit then

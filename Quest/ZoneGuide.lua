@@ -687,10 +687,10 @@ end
 -- Diagnostic: the current (or followed) zone's storyline criteria, raw -> copy popup.
 function mod:Probe()
     local z = self:Current() or self:ForCurrentZone()
-    if not z then VQ:ShowCopy("VoidQuest — Zone probe", "no zone found"); return end
+    if not z then VQ:ShowCopy("VoidMap — Zone probe", "no zone found"); return end
     if not z.ach then
         local _, st = self:MapStep(z)
-        VQ:ShowCopy("VoidQuest — Zone probe", ("MAP MODE zone %s map %d\nstep: %s"):format(z.name or "?", z.map or 0,
+        VQ:ShowCopy("VoidMap — Zone probe", ("MAP MODE zone %s map %d\nstep: %s"):format(z.name or "?", z.map or 0,
             st and ("%s %s %s"):format(st.status, st.qid, st.title or "?") or "none"))
         return
     end
@@ -705,7 +705,7 @@ function mod:Probe()
     end
     local g, st = self:Step()
     lines[#lines + 1] = ("step: %s"):format(st and (("%s %s %s"):format(st.status, st.qid, st.title or "?")) or "none")
-    VQ:ShowCopy("VoidQuest — Zone probe (copy & paste this to me)", table.concat(lines, "\n"))
+    VQ:ShowCopy("VoidMap — Zone probe (copy & paste this to me)", table.concat(lines, "\n"))
 end
 
 -- Story chapters complete via achievement criteria -> refresh the guide when they move.

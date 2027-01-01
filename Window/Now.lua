@@ -276,7 +276,7 @@ local function build(host)
         addSwitch("Rare alerts", function() local d = rawget(_G, "VoidMapGPSDB"); return not d or d.rareAlerts ~= false end,
             function(on) G:SetRareAlerts(on) end)
     end
-    local all = K.Button(pop, "All settings  >", 130, function() pop:Hide(); openQuests("settings") end)
+    local all = K.Button(pop, "All settings  >", 130, function() pop:Hide(); M:OpenSettings("quest") end)
     all:SetPoint("TOPLEFT", 14, -42 - #switches * 24)
     pop:SetHeight(42 + #switches * 24 + 36)
     gear:SetScript("OnClick", function()

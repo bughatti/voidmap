@@ -479,7 +479,7 @@ local function Build()
     end)
     f.reset = flatButton(f, 60, 22, "Reset")
     f.reset:SetPoint("LEFT", f.chan, "RIGHT", 6, 0)
-    f.reset.tipTitle, f.reset.tipText = "Reset", "Back to the line VoidQuest wrote."
+    f.reset.tipTitle, f.reset.tipText = "Reset", "Back to the line VoidMap wrote."
     f.reset:SetScript("OnClick", function() if f.qid then edited[f.qid] = nil; eb:SetText(L:DefaultPost(f.qid)); eb:SetCursorPosition(0) end end)
     f.post = flatButton(f, 80, 22, "Post")
     f.post:SetPoint("TOPRIGHT", -10, by)
@@ -489,10 +489,10 @@ local function Build()
     f.posted:SetPoint("RIGHT", f.post, "LEFT", -6, 0); f.posted:SetTextColor(.5, .8, .5)
 
     local cy = by - 30
-    f.ask = flatButton(f, 200, 22, "Ask VoidQuest players")
+    f.ask = flatButton(f, 200, 22, "Ask VoidMap players")
     f.ask:SetPoint("TOPLEFT", 10, cy)
-    f.ask.tipTitle = "Ask VoidQuest players"
-    f.ask.tipText = "Asks the VoidQuest players in your zone who are on this quest to group (the same as Ctrl-click on the quest line). They get a pop-up with Accept or No thanks."
+    f.ask.tipTitle = "Ask VoidMap players"
+    f.ask.tipText = "Asks the VoidMap players in your zone who are on this quest to group (the same as Ctrl-click on the quest line). They get a pop-up with Accept or No thanks."
     f.ask:SetScript("OnClick", function() if f.qid and VQ.GroupUp then VQ.GroupUp:Ask(f.qid) end end)
     f.board = flatButton(f, 150, 22, "List in Group Finder")
     f.board:SetPoint("TOPRIGHT", -10, cy)
@@ -525,7 +525,7 @@ function L:Render()
     if where then bits[#bits + 1] = where end
     if #wanted(qid) == 0 then bits[#bits + 1] = "elite quest" end   -- (the names say it better, and need the room)
     local here = VQ.GroupUp and VQ.GroupUp:Here(qid) or 0
-    if here > 0 then bits[#bits + 1] = ("%d VoidQuest player%s here on it"):format(here, here == 1 and "" or "s") end
+    if here > 0 then bits[#bits + 1] = ("%d VoidMap player%s here on it"):format(here, here == 1 and "" or "s") end
     local mobs = wanted(qid)
     if #mobs > 0 then bits[#bits + 1] = "kill " .. table.concat(mobs, ", ") end
     f.sub:SetText(table.concat(bits, " · "))
@@ -555,7 +555,7 @@ function L:Render()
     f.posted:SetText((f.postedQ == qid and f.postedAt) and ("posted " .. ago(f.postedAt)) or "")
     local can = VQ.GroupUp and VQ.GroupUp:CanOffer(qid)
     f.ask:SetEnabled(can and true or false)
-    f.ask.t:SetText(here > 0 and ("Ask VoidQuest players (%d here)"):format(here) or "Ask VoidQuest players")
+    f.ask.t:SetText(here > 0 and ("Ask VoidMap players (%d here)"):format(here) or "Ask VoidMap players")
     f.board:SetShown(VoidLFGF_Toggle ~= nil)
 end
 
