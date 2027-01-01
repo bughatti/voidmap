@@ -2,7 +2,7 @@
 ## Title: |cff00c7ffVoidMap|r
 ## Notes: The world map in a Void window: same navigation, filters and pins, our own look, a quest list beside it. A quest guide: your next step, where quests start and what they are worth. A GPS: type a place, an NPC or a service and get a route there, through zones. And a dungeon guide: on retail bosses with tips for your role, loot for your spec and your Mythic+ runs; on WoW Forever dungeon maps, quests, boss loot, the path and boss tips
 ## Author: Vede
-## Version: 0.7.0
+## Version: 0.7.1
 ## OptionalDeps: VoidCheatSheet, VoidGPS, VoidQuest
 ## SavedVariables: VoidMapDB, VoidMapDungeonDB, VoidMapMarkDB, VoidMapGPSDB, VoidMapQuestDB, VoidPresenceDB, VoidNet12DB, VoidMapSheetsDB
 ## SavedVariablesPerCharacter: VoidHubCharDB, VoidMapDungeonCharDB, VoidMapCharDB, VoidMapQuestCharDB, VoidMapSheetsCharDB

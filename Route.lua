@@ -44,6 +44,29 @@ local PORTALS = {
     { map = 85,   x = 56.0,  y = 88.2,  toMap = 2393, faction = "Horde",    name = "portal to Silvermoon City", zone = "Orgrimmar" },
     { map = 84,   x = 48.7,  y = 95.1,  toMap = 2393, faction = "Alliance", name = "portal to Silvermoon City", zone = "Stormwind City" },
     { map = 84,   x = 43.6,  y = 87.2,  toMap = 103,  faction = "Alliance", name = "portal to the Exodar",      zone = "Stormwind City" },
+    -- the capitals' portal rooms (12-31): the game lists only "Stormwind Portal Room" / "Portal Room" markers for them,
+    -- not the portals inside, so these come from _shared/portals-reference.lua (warcraft.wiki.gg, 11-01). Measured on
+    -- retail 12-31: without them no route reached Dornogal.
+    { map = 85,   x = 58.6, y = 91.3, toMap = 2339, faction = "Horde",    name = "portal to Dornogal", zone = "Orgrimmar (Pathfinder's Den)" },
+    { map = 85,   x = 57.1, y = 87.3, toMap = 2112, faction = "Horde",    name = "portal to Valdrakken", zone = "Orgrimmar (Pathfinder's Den)" },
+    { map = 85,   x = 58.3, y = 87.9, toMap = 1670, faction = "Horde",    name = "portal to Oribos", zone = "Orgrimmar (Pathfinder's Den)" },
+    { map = 85,   x = 57.5, y = 92.3, toMap = 371, faction = "Horde",    name = "portal to the Jade Forest", zone = "Orgrimmar (Pathfinder's Den)" },
+    { map = 85,   x = 56.2, y = 91.7, toMap = 125, faction = "Horde",    name = "portal to Dalaran", zone = "Orgrimmar (Pathfinder's Den)" },
+    { map = 85,   x = 57.2, y = 88.3, toMap = 630, faction = "Horde",    name = "portal to Azsuna", zone = "Orgrimmar (Pathfinder's Den)" },
+    { map = 85,   x = 57.8, y = 89.9, toMap = 862, faction = "Horde",    name = "portal to Zuldazar", zone = "Orgrimmar (Pathfinder's Den)" },
+    { map = 85,   x = 57.4, y = 91.6, toMap = 111, faction = "Horde",    name = "portal to Shattrath", zone = "Orgrimmar (Pathfinder's Den)" },
+    { map = 85,   x = 56.4, y = 92.5, toMap = 71, faction = "Horde",    name = "portal to the Caverns of Time", zone = "Orgrimmar (Pathfinder's Den)" },
+    { map = 85,   x = 55.2, y = 92.0, toMap = 624, faction = "Horde",    name = "portal to Warspear", zone = "Orgrimmar (Pathfinder's Den)" },
+    { map = 84,   x = 49.1, y = 92.0, toMap = 2339, faction = "Alliance", name = "portal to Dornogal", zone = "Stormwind City (Wizard's Sanctum)" },
+    { map = 84,   x = 48.8, y = 93.5, toMap = 2112, faction = "Alliance", name = "portal to Valdrakken", zone = "Stormwind City (Wizard's Sanctum)" },
+    { map = 84,   x = 47.6, y = 94.9, toMap = 1670, faction = "Alliance", name = "portal to Oribos", zone = "Stormwind City (Wizard's Sanctum)" },
+    { map = 84,   x = 45.7, y = 87.2, toMap = 371, faction = "Alliance", name = "portal to the Jade Forest", zone = "Stormwind City (Wizard's Sanctum)" },
+    { map = 84,   x = 44.4, y = 89.7, toMap = 125, faction = "Alliance", name = "portal to Dalaran", zone = "Stormwind City (Wizard's Sanctum)" },
+    { map = 84,   x = 44.9, y = 85.7, toMap = 111, faction = "Alliance", name = "portal to Shattrath", zone = "Stormwind City (Wizard's Sanctum)" },
+    { map = 84,   x = 43.7, y = 85.4, toMap = 71, faction = "Alliance", name = "portal to the Caverns of Time", zone = "Stormwind City (Wizard's Sanctum)" },
+    { map = 84,   x = 42.0, y = 91.4, toMap = 630, faction = "Alliance", name = "portal to Azsuna", zone = "Stormwind City (Wizard's Sanctum)" },
+    { map = 84,   x = 40.9, y = 92.7, toMap = 1161, faction = "Alliance", name = "portal to Boralus", zone = "Stormwind City (Wizard's Sanctum)" },
+    { map = 84,   x = 41.3, y = 90.0, toMap = 622, faction = "Alliance", name = "portal to Stormshield", zone = "Stormwind City (Wizard's Sanctum)" },
 }
 
 -- WoW Forever: no portals, the Horde zeppelins (tower spots from VoidGPS's Places.lua, VoidDB).
@@ -97,8 +120,92 @@ end
 -- since 12-28, the GPS's own table before) when it's loaded, so VoidMap keeps ONE copy (merge stage 4, 12-26); the hand list
 -- above stays for addons without it.
 local gpsPortals
+
+-- Retail (2026-12-31, the user: "in retail i can fly any direction i want"): inside one world the pin goes straight to
+-- the target (you fly); between worlds the portals come from the GAME, not only the hand list above: every map's portal
+-- links (C_Map.GetMapLinksForMap, the same list the world map's portal pins use: each names the map it leads to) and the
+-- "Portal to <place>" markers of portal rooms (C_AreaPoiInfo; the place matched to the one map of that name). Read once,
+-- only when a route crosses worlds, and again after a zone change (what the game shows you can change).
+local gamePortals
+local function readGamePortals()
+    local list = {}
+    for _, p in ipairs(PORTALS) do list[#list + 1] = p end
+    if not (C_Map and C_Map.GetMapChildrenInfo) then return list end
+    local okK, kids = pcall(C_Map.GetMapChildrenInfo, 946, nil, true)   -- every map under the Cosmic map
+    if not okK or type(kids) ~= "table" then return list end
+    local byName, dup = {}, {}
+    for _, mi in ipairs(kids) do
+        if mi.name and mi.mapType ~= 4 then   -- (not dungeon maps)
+            local key = mi.name:lower()
+            if key:sub(1, 4) == "the " then key = key:sub(5) end
+            if byName[key] and byName[key] ~= mi.mapID then dup[key] = true end
+            byName[key] = byName[key] or mi.mapID
+        end
+    end
+    local function add(m, zone, x, y, toMap, name, faction)
+        if m and toMap and x and y and x > 0 and y > 0 then
+            list[#list + 1] = { map = m, x = x * 100, y = y * 100, toMap = toMap, name = name or "portal", zone = zone or "",
+                faction = faction }
+        end
+    end
+    for _, mi in ipairs(kids) do
+        if mi.mapType ~= 4 then
+            if C_Map.GetMapLinksForMap then
+                local ok, links = pcall(C_Map.GetMapLinksForMap, mi.mapID)
+                for _, l in ipairs(ok and links or {}) do
+                    local x, y
+                    if l.position and l.position.GetXY then x, y = l.position:GetXY() end   -- (an and-chain keeps one value)
+                    add(mi.mapID, mi.name, x, y, l.linkedUiMapID, l.name)
+                end
+            end
+            if C_AreaPoiInfo and C_AreaPoiInfo.GetAreaPOIForMap and C_AreaPoiInfo.GetAreaPOIInfo then
+                local ok, ids = pcall(C_AreaPoiInfo.GetAreaPOIForMap, mi.mapID)
+                for _, id in ipairs(ok and ids or {}) do
+                    local ok2, info = pcall(C_AreaPoiInfo.GetAreaPOIInfo, mi.mapID, id)
+                    -- the marker's own linked map first (any client language, Sol 12-31); else its name. Measured on retail
+                    -- 12-31: teleport markers (atlas TaxiNode_Continent_*) carry NO linked map, only names like "Portal to
+                    -- Voidstorm", "Rootway to Harandar", "Boat to Valiance Keep, Borean Tundra", "Boat to the Waking Shores,
+                    -- Dragon Isles", "Portals to Silvermoon and Harandar": every part of the place that is one map's name
+                    -- counts ("Portal Room" leads to a room, not a place: skipped)
+                    local linked = ok2 and info and type(info.linkedUiMapID) == "number" and info.linkedUiMapID > 0 and info.linkedUiMapID
+                    local x, y
+                    if ok2 and info and info.position and info.position.GetXY then x, y = info.position:GetXY() end
+                    if linked then
+                        add(mi.mapID, mi.name, x, y, linked, info.name)
+                    elseif ok2 and info and type(info.name) == "string" then
+                        local teleport = type(info.atlasName) == "string" and info.atlasName:find("TaxiNode_Continent", 1, true)
+                        -- the icon says whose it is (12-31: Stormwind's boats are TaxiNode_Continent_Alliance; a Horde
+                        -- character must never be sent onto them)
+                        local side = teleport and ((info.atlasName:find("_Alliance", 1, true) and "Alliance")
+                            or (info.atlasName:find("_Horde", 1, true) and "Horde")) or nil
+                        local where = info.name:match("^%a+s? to (.+)$")
+                        if where and (teleport or info.name:find("^Portals? to ")) then
+                            local done = {}
+                            local rest = where:gsub(" and ", ", ") .. ", "
+                            while rest ~= "" do   -- (a plain split: no gmatch, which the offline test's Lua can't run)
+                                local cut = rest:find(", ", 1, true)
+                                local part = rest:sub(1, cut - 1)
+                                rest = rest:sub(cut + 2)
+                                local key = part:lower()
+                                if key:sub(1, 4) == "the " then key = key:sub(5) end
+                                local to = (not dup[key]) and byName[key]
+                                if to and not done[to] then done[to] = true; add(mi.mapID, mi.name, x, y, to, info.name, side) end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return list
+end
+
 local function portals()
     local forever = (select(4, GetBuildInfo()) or 0) < 100000
+    if not forever then
+        if not gamePortals then gamePortals = readGamePortals() end
+        return gamePortals
+    end
     local G = forever and rawget(ns, "GPS")
     local Z = forever and (rawget(ns, "ZEPPELINS") or (type(G) == "table" and rawget(G, "ZEPPELINS")))
     if type(Z) ~= "table" or #Z == 0 then return PORTALS end
@@ -113,17 +220,23 @@ local function portals()
     end
     return gpsPortals
 end
+local edgeList, edgeFaction, edgeCache   -- the world graph, built once per portal list (retail's game list can be long)
 local function firstHop(from, to, targetMap)
     local faction = UnitFactionGroup("player")
-    local edges = {}
-    for _, p in ipairs(portals()) do
-        if not p.faction or p.faction == faction then
-            local a, b = worldOf(p.map, p.x / 100, p.y / 100), worldOf(p.toMap)
-            if a and b and a ~= b then
-                edges[a] = edges[a] or {}
-                table.insert(edges[a], { to = b, portal = p })
+    local list = portals()
+    local edges = (edgeList == list and edgeFaction == faction) and edgeCache
+    if not edges then
+        edges = {}
+        for _, p in ipairs(list) do
+            if not p.faction or p.faction == faction then
+                local a, b = worldOf(p.map, p.x / 100, p.y / 100), worldOf(p.toMap)
+                if a and b and a ~= b then
+                    edges[a] = edges[a] or {}
+                    table.insert(edges[a], { to = b, portal = p })
+                end
             end
         end
+        edgeList, edgeFaction, edgeCache = list, faction, edges
     end
     if targetMap then
         for _, e in ipairs(edges[from] or {}) do
@@ -261,6 +374,7 @@ end
 local f = CreateFrame("Frame")
 f:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 f:SetScript("OnEvent", function()
+    gamePortals = nil   -- (retail: read again when next needed)
     local r = state.route
     if not r then return end
     C_Timer.After(1, function()   -- let the new zone's map settle

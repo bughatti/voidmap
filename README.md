@@ -75,6 +75,8 @@ Every quest in every zone, like an achievements window: open it with **Book** at
 
 On retail the GPS search learns as you play: what each vendor sells, and the name, title and spot of every NPC you talk to. Then "innkeeper", "cooking trainer" or an item's name finds them and shows the way. It starts empty and stays on your PC.
 
+Routes on retail: inside a continent the arrow points straight to the place, since you fly. To another continent it starts at the right portal or boat (the portal rooms in Stormwind and Orgrimmar, Silvermoon's portals and rootways, the boats and zeppelins on the map), never the other faction's.
+
 ## The dungeon guide (WoW Forever)
 
 Open your map inside a dungeon and VoidMap shows that dungeon instead of the world: its map with every boss numbered, and beside it the dungeon's quests, loot, path and boss tips. It keeps track of which bosses you've killed this run and which one is next. Outside, you can look up any dungeon before you go.

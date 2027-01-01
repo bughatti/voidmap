@@ -28,6 +28,7 @@ local M = ns.M
 local W = {}
 ns.Way = W
 M.Way = W
+M.Route = ns.Route   -- (the router: VoidMap.Route:Hop(map, x, y) answers "which portal first?" for other addons and checks)
 
 local NAMES = {
     quest = "the quest guide", gps = "a GPS route", dungeon = "the dungeon guide", explore = "Explore",

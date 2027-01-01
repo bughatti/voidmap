@@ -1,5 +1,10 @@
 # VoidMap Changelog
 
+## 0.7.1 — 2026-12-31
+
+- **Retail: the way to another continent.** "Show the way" to a place across the ocean now starts at the right portal or boat: the portal rooms in Stormwind and Orgrimmar, Silvermoon's portals and rootways, and the boats and zeppelins the game shows on the map. It never sends you to the other faction's. Inside one continent the arrow still points straight there, since you fly.
+- **Void hub laid out by the six groupings:** Questing and travel, Layers and gathering, Bags gold and professions, Combat, PvP, Groups and raids. Each opens on its main addon, and Shift + right-click on the hub button lists the main addons with what each one includes.
+
 ## 0.7.0 — 2026-12-31
 
 - **The cheat sheets are part of VoidMap now (was VoidCheatSheet).** On retail, every boss in the dungeon guide shows our short version and the tip for your role under the Adventure Guide's, with a link to the whole sheet. The sheet still pops up on pull in raids, the Mythic+ pool and delves, `/cs` still opens it, and your sheet settings move over by themselves. Updating VoidCheatSheet installs VoidMap.
