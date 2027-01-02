@@ -127,12 +127,14 @@ local function buildIndex()
     local fac = G:FactionLetter()
     for _, n in ipairs(ns.NPCS or {}) do
         local f = n[6]
-        if f == "R" or (fac ~= "" and f:find(fac, 1, true)) then
+        -- X = any other hostile NPC the open data places (named or elite: Qiaga the Keeper, Hogger), findable by name
+        -- since 2027-01-01; its title already says its level ("The Keeper · level 53 elite")
+        if f == "R" or f == "X" or (fac ~= "" and f:find(fac, 1, true)) then
             local rare = f == "R"
             index[#index + 1] = {
                 kind = rare and "rare" or "npc", name = n[1], sub = rare and ((n[2] ~= "" and (n[2] .. " · ") or "") .. "Rare") or n[2],
-                map = n[3], x = n[4] / 10000, y = n[5] / 10000, npc = true,
-                lname = n[1]:lower(), lsub = rare and "rare" or n[2]:lower(),
+                map = n[3], x = n[4] / 10000, y = n[5] / 10000, npc = true, hostile = f == "X" or nil, minor = f == "X" or nil,
+                lname = n[1]:lower(), lsub = rare and "rare" or (f == "X" and ("hostile " .. n[2]:lower())) or n[2]:lower(),
             }
         end
     end
@@ -159,9 +161,11 @@ local function buildIndex()
                 lname = s.name:lower(), lsub = "vendor" }
         end
     end
+    local SERVICE = { Mailbox = true, Anvil = true, Forge = true }
     for _, o in ipairs(ns.OBJECTS or {}) do
-        index[#index + 1] = { kind = "obj", name = o[1], sub = "", map = o[2], x = o[3] / 10000, y = o[4] / 10000,
-            lname = o[1]:lower(), lsub = o[1]:lower() }
+        local named = not SERVICE[o[1]]   -- a named object (an altar, a gong, a quest's chest), not a service
+        index[#index + 1] = { kind = "obj", name = o[1], sub = named and "Object" or "", map = o[2], x = o[3] / 10000, y = o[4] / 10000,
+            lname = o[1]:lower(), lsub = named and "object" or o[1]:lower(), minor = named or nil }
     end
     -- herbs and ore (Nodes.lua): one entry per name, routed to the nearest spot
     for name, d in pairs(ns.NODES or {}) do
@@ -207,6 +211,12 @@ local function buildIndex()
                 end
             end
         end
+    end
+    -- signature drops (2027-01-01: "Sacred Mallet" found nothing): an item a named NPC or a rare drops at least a quarter
+    -- of the time, routed to that NPC (Data/Places.lua ns.SIGDROPS, tools/cmd/vgps-seed)
+    for _, r in ipairs(ns.SIGDROPS or {}) do
+        index[#index + 1] = { kind = "npc", name = r[1], map = r[3], x = r[4] / 10000, y = r[5] / 10000, npc = true,
+            sub = ("Dropped by %s (%d%%)"):format(r[2], r[6]), lname = r[1]:lower(), lsub = "item drop", minor = true }
     end
     -- what dungeon and raid bosses drop (VoidMap's dungeon guide): greens and better, and recipes. The user, 2026-12-19:
     -- someone names a sword you've never heard of: look it up, see who drops it
@@ -887,6 +897,10 @@ function S:Find(q)
             -- a quest reward ranks under a vendor selling the same item (the shop next to you, not a
             -- quest across the world: "mining pick" is also a Stepping Stones reward)
             if sc > 0 and e.kind == "reward" then sc = sc - 2 elseif sc > 0 and e.kind == "drop" then sc = sc - 3 end
+            -- the whole-list rows (2027-01-01: every hostile NPC and named object the open data places) come after the
+            -- towns, services, quests and friendly NPCs of the same words: "mining" is the trainer, not a book called
+            -- Mining; "gazz'uz" is his quest item's row first
+            if sc > 0 and e.minor then sc = math.max(1, sc - 450) end
             -- the place before mobs named after it; a place your words start ("ravenholdt") even before an NPC of
             -- exactly that name (Hillsbrad's "Ravenholdt" came first; you wanted the manor and its people)
             if sc > 0 and e.kind == "place" then sc = sc + (sc >= 800 and 201 or 1) end

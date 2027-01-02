@@ -1,5 +1,11 @@
 # VoidMap Changelog
 
+## 0.9.1 — 2027-01-02
+
+- **Search finds far more:** every hostile NPC and named object the map data places, not just the kinds we thought of. That's about 4,300 more NPCs (Hogger, Goldtooth, Old Murk-Eye, Qiaga the Keeper) and about 4,500 objects (the Gong of Zul'Farrak, altars, quest chests). NPCs show their level and whether they're elite.
+- **Search by a drop:** type an item a named NPC or rare drops at least a quarter of the time (Sacred Mallet) and it takes you to that NPC.
+- Towns, trainers, quests and friendly NPCs still come first for the same words: "mining" is the trainer, not a book called Mining.
+
 ## 0.9.0 — 2027-01-01
 
 - **One look everywhere:** every VoidMap window now has the same rounded navy Void look as the map window. That covers the quest guide (Quest Book, zone lists, settings, route plan, weekly keys, quest LFG), the GPS box, search and cards, the dungeon guide (boss cards, loot roll and loot windows, BoE handout, import, the marking board) and the retail cheat sheets.
